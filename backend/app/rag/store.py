@@ -14,6 +14,7 @@ from pydantic import Field
 
 from app.utils.file_utils import extract_pages
 from app.utils.ocr import OcrError, ensure_ocr
+from app.storage import UPLOAD_DIR, ensure_local, persist
 
 from .chunking import Chunk, chunk_pages
 from .embeddings import get_embedder
@@ -39,16 +40,12 @@ class DocChunk(Document):
         name = "doc_chunks"
 
 
-def local_path_for_url(url: str) -> Optional[Path]:
-    """Map a stored material URL like http://host/uploads/<file> to the file on disk."""
+async def local_path_for_url(url: str) -> Optional[Path]:
+    """Map a stored material URL like http://host/uploads/<file> to the file on disk
+    (restored from MongoDB if needed)."""
     if "/uploads/" not in (url or ""):
         return None
-    name = url.split("/uploads/", 1)[1]
-    for folder in UPLOAD_DIRS:
-        candidate = folder / name
-        if candidate.is_file():
-            return candidate
-    return None
+    return await ensure_local(url.split("/uploads/", 1)[1])
 
 
 async def embed_chunks(chunks: list[Chunk]) -> list[Optional[list[float]]]:
@@ -78,6 +75,8 @@ async def index_material(
         print(f"[RAG] {e} Indexing the selectable text only.")
     # PDF parsing is CPU work; run it in a thread so the server keeps answering other requests.
     chunks = await asyncio.to_thread(lambda: chunk_pages(extract_pages(file_path)))
+    if Path(file_path).parent == UPLOAD_DIR:
+        await persist(file_path)  # keep the OCR text too, so scans aren't re-read after a restart
     vectors = await embed_chunks(chunks)
     docs = [
         DocChunk(

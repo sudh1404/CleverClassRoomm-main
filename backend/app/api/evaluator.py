@@ -7,6 +7,7 @@ from app.models.course import Course
 from app.agents.evaluator_agent import evaluate_submission
 from app.models.user import User
 from app.utils.file_utils import extract_text_from_file
+from app.storage import ensure_local
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -21,10 +22,9 @@ async def _get_submission_file_text(submission: Submission) -> str:
     
     # Extract filename from URL (e.g., http://...:8001/uploads/uuid.pdf -> uuid.pdf)
     filename = submission.submission_file_url.split("/")[-1]
-    file_path = str(UPLOAD_DIR / filename)
-    
-    if os.path.exists(file_path):
-        return extract_text_from_file(file_path)
+    local = await ensure_local(filename)  # restored from MongoDB if the disk was wiped
+    if local is not None:
+        return extract_text_from_file(str(local))
     return ""
 
 @router.post("/{assignment_id}/{submission_id}/evaluate")

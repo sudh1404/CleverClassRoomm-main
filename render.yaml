@@ -1,0 +1,26 @@
+# One-click deployment of the backend on Render's free plan (Render → New → Blueprint → this repo).
+# Secrets marked "sync: false" are asked for when you create the Blueprint.
+services:
+  - type: web
+    name: cleverclassroom-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: MONGO_URL
+        sync: false            # MongoDB Atlas connection string (mongodb+srv://...)
+      - key: FRONTEND_ORIGINS
+        sync: false            # e.g. https://cleverclassroom.vercel.app
+      - key: PUBLIC_API_BASE_URL
+        sync: false            # e.g. https://cleverclassroom-api.onrender.com
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: FALLBACK_MODELS
+        value: gemini-3.1-flash-lite,gemini-3.8-flash
+      - key: MAX_UPLOAD_MB
+        value: "15"            # keeps the free 512 MB database comfortable

@@ -3,18 +3,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sudh1404/CleverClassRoomm-main/actions/workflows/tests.yml"><img src="https://github.com/sudh1404/CleverClassRoomm-main/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/sudh1404/CleverClassroom/actions/workflows/tests.yml"><img src="https://github.com/sudh1404/CleverClassroom/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/Next.js-frontend-000000?logo=nextdotjs&logoColor=white" alt="Next.js">
   <img src="https://img.shields.io/badge/MongoDB-database-47A248?logo=mongodb&logoColor=white" alt="MongoDB">
   <img src="https://img.shields.io/badge/Gemini-LLM%20%2B%20embeddings-4285F4?logo=googlegemini&logoColor=white" alt="Gemini">
-  <img src="https://img.shields.io/badge/tests-142%20passing-2ea44f" alt="142 tests">
+  <img src="https://img.shields.io/badge/tests-148%20passing-2ea44f" alt="148 tests">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
 <p align="center">
   <b>Upload any notes, slides, scans or links. Chat with them, get a structured summary, and practise with<br>
   flashcards and quizzes. Every answer is grounded in your material and cited to the page.</b>
+</p>
+
+<p align="center">
+  🔗 <b>Live demo:</b> <a href="https://cleverclassroom.vercel.app">cleverclassroom.vercel.app</a><br>
+  <sub>Runs on free hosting: the backend sleeps when idle, so the first request can take about a minute.</sub>
 </p>
 
 <p align="center">
@@ -24,6 +30,7 @@
   <a href="#%EF%B8%8F-architecture">Architecture</a> ·
   <a href="#-how-the-ai-works">How the AI works</a> ·
   <a href="#-run-it-locally">Run it</a> ·
+  <a href="#%EF%B8%8F-deploy-it-for-free">Deploy</a> ·
   <a href="#%EF%B8%8F-known-limitations">Limitations</a>
 </p>
 
@@ -52,7 +59,7 @@ document and cites the page, a **section-by-section summary**, **flashcards** an
   schemas, with one self-repair retry, so the UI never receives half-formed data. Final grades are computed in code,
   anchored to real test results.
 - 🛟 **Built to keep working.** Busy or rate-limited models are retried and swapped for backup models, slow work runs
-  in the background, and 142 automated tests run on every push.
+  in the background, and 148 automated tests run on every push.
 
 ---
 
@@ -228,7 +235,17 @@ resumes after a restart.
 
 ## 📏 Evaluation
 
-Two scripts measure the AI with real Gemini calls and write a report to `backend/evals/results/`:
+**Quiz generation** (10 topics × 3 questions, `gemini-3.5-flash-lite`, JSON mode + Pydantic validation):
+
+| Metric | Result |
+|---|---:|
+| Valid on the first try | **10 / 10 (100%)** |
+| Fell back to built-in questions | 0 / 10 |
+| Median time per quiz | **7.3 s** |
+
+Full report: [`backend/evals/results/quiz_latest.md`](backend/evals/results/quiz_latest.md).
+
+Both evaluations run with real Gemini calls and write a report to `backend/evals/results/`:
 
 ```bash
 cd backend
@@ -291,6 +308,26 @@ Restart the backend after editing `.env`. Course files uploaded before indexing 
 
 ---
 
+## ☁️ Deploy it for free
+
+The whole app runs on free tiers:
+
+| Part | Free service | Notes |
+|---|---|---|
+| Database and file storage | [MongoDB Atlas](https://www.mongodb.com/atlas) free cluster | 512 MB. Uploaded files are stored here too (GridFS), because free hosts wipe their disks. |
+| Backend | [Render](https://render.com) free web service | One-click setup from [`render.yaml`](render.yaml). Sleeps after 15 minutes idle. |
+| Frontend | [Vercel](https://vercel.com) Hobby | Set the root directory to `frontend` and `NEXT_PUBLIC_API_BASE_URL` to the backend URL. |
+| AI | [Gemini API](https://aistudio.google.com) free tier | Retries and backup models soften the rate limits. |
+
+1. **Atlas:** create a free cluster, a database user, and allow access from anywhere (`0.0.0.0/0`); copy the
+   `mongodb+srv://...` connection string.
+2. **Render:** New → Blueprint → this repository. Fill in `GOOGLE_API_KEY`, `MONGO_URL`, `PUBLIC_API_BASE_URL` (the
+   Render URL) and `FRONTEND_ORIGINS` (the Vercel URL).
+3. **Vercel:** import the repository, set the root directory to `frontend`, add `NEXT_PUBLIC_API_BASE_URL` (the Render
+   URL), and deploy.
+
+---
+
 ## 🧪 Tests
 
 ```bash
@@ -299,7 +336,8 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**142 tests** run on every push with GitHub Actions, with no API key or database needed. They cover file-type detection
+**148 tests** run on every push with GitHub Actions, with no API key or database needed, and the frontend is
+type-checked and built in CI too. The tests cover file storage that survives a wiped disk, file-type detection
 for every format (with missing and wrong extensions), Google Docs and link import, background processing, OCR batching
 and caching, model retries and backup models, chunking, BM25 and hybrid ranking, PDF-to-citation retrieval, schema
 validation and repair, grade calculation, the code sandbox (timeouts, blocked imports, crashing code) and the eval
@@ -317,12 +355,15 @@ backend/
   app/utils/           File type detection, text extraction, OCR, link import
   app/schemas/         Pydantic schemas for every structured AI output
   app/llm_client.py    Gemini client with retries and backup models
+  app/storage.py       Uploaded files on disk, with a copy in MongoDB (GridFS)
   evals/               Quiz and retrieval evaluations
-  tests/               142 tests
+  scripts/             One-off database maintenance helpers
+  tests/               148 tests
 frontend/
   src/app/             Next.js pages: dashboard, study, courses (tutor, quizzes, assignments, ...)
   src/components/      Layout and shared components
 docs/                  Banner and screenshots
+render.yaml            One-click backend deployment on Render
 ```
 </details>
 
@@ -331,14 +372,15 @@ docs/                  Banner and screenshots
 ## ⚠️ Known limitations
 
 - **Free-tier limits.** Gemini's free tier is rate-limited; retries and backup models help, but heavy use (large scans,
-  many quizzes) can still hit the daily quota.
+  many quizzes) can still hit the daily quota. On free hosting the backend sleeps when idle (about a minute to wake up)
+  and uploads are capped at 15 MB to fit the free database.
 - **Search scale.** A course's chunks are ranked in memory, which is fast for classroom-sized material (thousands of
   chunks). Much larger libraries would move to a vector index such as MongoDB Atlas Vector Search.
 - **Authentication is basic.** Users are identified by ID in requests; there are no tokens or sessions yet.
 - **The sandbox is not a full security boundary.** It restricts builtins and resources; production use should run
   untrusted code in containers.
-- **Page numbers for non-paged files.** Word, web and text files have no pages, so their citations point to the
-  document rather than a page.
+- **Page numbers for non-paged files.** Word, web and text files have no pages, so their citations and summaries point
+  to the document rather than a page.
 
 ## 🗺️ Roadmap
 
@@ -350,7 +392,7 @@ docs/                  Banner and screenshots
 - [ ] Audio and video: lecture recordings and YouTube links
 - [ ] Spaced-repetition scheduling for flashcards
 - [ ] Token-based authentication
-- [ ] Live demo
+- [x] Free deployment (Vercel, Render, MongoDB Atlas)
 
 ---
 

@@ -17,6 +17,7 @@ from app.models.chat_session import ChatSession, ChatTurn as DBChatTurn
 from app.utils.file_utils import extract_pages
 from app.utils.ocr import OcrError, prepare_file
 from app.utils.file_types import UnsupportedFile
+from app.storage import persist
 from app.rag.chunking import chunk_pages
 from app.rag.retriever import Candidate, Hit
 from app.rag.store import (
@@ -245,6 +246,8 @@ async def ask_student_chatbot_with_file(
                 as_pdf = Path(upload_path).with_suffix(".pdf")
                 prepared = as_pdf if as_pdf.exists() else Path(upload_path)
             unique_filename = prepared.name if prepared else unique_filename
+            if prepared:
+                await persist(prepared)
             upload_chunks = chunk_pages(extract_pages(str(prepared))) if prepared else []
             upload_chunk_count = len(upload_chunks)
             vectors = await embed_chunks(upload_chunks)

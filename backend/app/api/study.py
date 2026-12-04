@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from app.agents.quiz_agent import generate_quiz_with_meta
 from app.agents.student_chatbot_agent import generate_personalized_student_answer
 from app.llm_client import friendly_error
+from app.storage import MAX_UPLOAD_BYTES, MAX_UPLOAD_MB, ensure_local, persist, remove
 from app.agents.study_agent import document_text, make_flashcards, summarize_document
 from app.models.study_doc import StudyDoc, StudyMessage
 from app.rag.retriever import Hit
@@ -38,7 +39,6 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 PUBLIC_API_BASE_URL = os.getenv("PUBLIC_API_BASE_URL", "http://127.0.0.1:8001")
 # Prepare one document at a time, so a batch upload doesn't hit the free API tier all at once.
 _processing_lock = asyncio.Semaphore(1)
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 
 class ChatRequest(BaseModel):
@@ -87,6 +87,14 @@ async def _get_owned(doc_id: str, user_id: str, require_ready: bool = False) -> 
     return doc
 
 
+async def _local_file(doc: StudyDoc) -> str:
+    """The document's file on disk (restored from MongoDB if the host's disk was wiped)."""
+    local = await ensure_local(doc.file_path)
+    if local is None:
+        raise HTTPException(status_code=410, detail="This document's file is missing. Please upload it again.")
+    return str(local)
+
+
 @router.post("/upload")
 async def upload_document(background_tasks: BackgroundTasks, user_id: str = Form(...), file: UploadFile = File(...)):
     """Save the file and return immediately; reading, OCR and indexing run in the background.
@@ -94,10 +102,11 @@ async def upload_document(background_tasks: BackgroundTasks, user_id: str = Form
     # Any file is accepted: its real type is detected from the contents while it is processed.
     data = await file.read()
     if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Files can be up to 50 MB.")
+        raise HTTPException(status_code=413, detail=f"Files can be up to {MAX_UPLOAD_MB} MB.")
     ext = Path(file.filename or "").suffix.lower()
     raw_path = UPLOAD_DIR / f"{uuid.uuid4()}{ext}"
     raw_path.write_bytes(data)
+    await persist(raw_path)  # survive a restart of the host while it is being processed
     doc = StudyDoc(
         user_id=user_id,
         title=Path(file.filename).stem.replace("_", " ").replace("-", " ").strip() or "Untitled",
@@ -145,7 +154,10 @@ async def _process(doc_id: str) -> None:
         if doc.source_link and not doc.file_path:
             downloaded, title = await download(doc.source_link, UPLOAD_DIR / str(uuid.uuid4()))
             doc.file_path, doc.title = str(downloaded), title or doc.title
-        path = Path(await prepare_file(doc.file_path))
+        original = await ensure_local(doc.file_path)
+        if original is None:
+            raise OcrError("The uploaded file was lost before it could be processed. Please upload it again.")
+        path = Path(await prepare_file(str(original)))
         pages = await asyncio.to_thread(extract_pages, str(path))
         if not any(text.strip() for _, text in pages):
             raise OcrError("Couldn't find any text in this file, even with OCR. Try a clearer scan or photo.")
@@ -153,6 +165,9 @@ async def _process(doc_id: str) -> None:
         doc.url = f"{PUBLIC_API_BASE_URL}/uploads/{path.name}"
         doc.page_count = len(pages)
         doc.chunk_count = await index_material(doc.index_key, None, "", doc.title, doc.url, str(path))
+        await persist(path)  # the final file and its OCR text, so they survive restarts
+        if path.name != original.name:
+            await remove(original)  # the raw upload was converted (image, slides, wrong name)
         doc.status = "ready"
         doc.error = None
     except (OcrError, UnsupportedFile, LinkError) as e:
@@ -181,9 +196,10 @@ async def render_page(doc_id: str, page: int, user_id: str, zoom: float = 1.6):
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     if not doc.file_path.lower().endswith(".pdf") or not 1 <= page <= doc.page_count:
         raise HTTPException(status_code=404, detail="Page not found")
+    file_path = await _local_file(doc)
 
     def render() -> bytes:
-        with fitz.open(doc.file_path) as pdf:
+        with fitz.open(file_path) as pdf:
             return pdf[page - 1].get_pixmap(matrix=fitz.Matrix(zoom, zoom)).tobytes("png")
 
     png = await asyncio.to_thread(render)  # rendering is CPU work; keep the server responsive
@@ -194,7 +210,7 @@ async def render_page(doc_id: str, page: int, user_id: str, zoom: float = 1.6):
 async def document_pages(doc_id: str, user_id: str):
     """The document's text page by page, for previewing formats that aren't PDFs (Word, web pages, ...)."""
     doc = await _get_owned(doc_id, user_id, require_ready=True)
-    pages = await asyncio.to_thread(extract_pages, doc.file_path)
+    pages = await asyncio.to_thread(extract_pages, await _local_file(doc))
     return [{"page": n, "text": t[:20_000]} for n, t in pages[:300]]
 
 
@@ -203,8 +219,7 @@ async def delete_document(doc_id: str, user_id: str):
     doc = await _get_owned(doc_id, user_id)
     await delete_course_chunks(doc.index_key)
     if doc.file_path:
-        Path(doc.file_path).unlink(missing_ok=True)
-        sidecar_path(doc.file_path).unlink(missing_ok=True)
+        await remove(doc.file_path)
     await doc.delete()
     return {"status": "deleted"}
 
@@ -265,7 +280,7 @@ async def get_summary(doc_id: str, user_id: str, refresh: bool = False):
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     if doc.summary is None or refresh:
         try:
-            doc.summary = await summarize_document(doc.file_path)
+            doc.summary = await summarize_document(await _local_file(doc))
         except Exception as e:
             print(f"[Study] Summary failed: {e}")
             raise HTTPException(status_code=502, detail=f"Couldn't summarise: {friendly_error(e)}")
@@ -278,7 +293,7 @@ async def get_flashcards(doc_id: str, user_id: str, count: int = 12, refresh: bo
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     if not doc.flashcards or refresh:
         try:
-            doc.flashcards = await make_flashcards(doc.file_path, count=max(4, min(count, 30)))
+            doc.flashcards = await make_flashcards(await _local_file(doc), count=max(4, min(count, 30)))
         except Exception as e:
             print(f"[Study] Flashcards failed: {e}")
             raise HTTPException(status_code=502, detail=f"Couldn't make flashcards: {friendly_error(e)}")
@@ -289,7 +304,7 @@ async def get_flashcards(doc_id: str, user_id: str, count: int = 12, refresh: bo
 @router.post("/docs/{doc_id}/quiz")
 async def make_quiz(doc_id: str, payload: QuizRequest):
     doc = await _get_owned(doc_id, payload.user_id, require_ready=True)
-    context = await asyncio.to_thread(document_text, doc.file_path, 60_000)
+    context = await asyncio.to_thread(document_text, await _local_file(doc), 60_000)
     questions, meta = await generate_quiz_with_meta(
         doc.title, max(1, min(payload.num_questions, 15)), payload.difficulty, context=context
     )

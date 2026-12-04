@@ -165,3 +165,30 @@ def test_unreadable_file_fails_with_a_clear_reason(tmp_path, monkeypatch):
     _patch_db(monkeypatch, study_api, doc)
     asyncio.run(study_api.process_document("abc"))
     assert doc.status == "failed" and "Couldn't find any text" in doc.error
+
+
+def test_documents_without_pages_never_show_page_numbers(tmp_path, monkeypatch):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("Mitochondria produce ATP through cellular respiration. " * 5)
+    invented = dict(SUMMARY, sections=[{"heading": "Cells", "points": ["ATP"], "pages": [1, 2, 7]}])
+
+    async def fake_generate(prompt, **kwargs):
+        if "flashcards" in prompt:
+            return json.dumps({"cards": [{"front": "What makes ATP?", "back": "Mitochondria.", "page": 3}]})
+        return json.dumps(invented)
+
+    monkeypatch.setattr(study, "generate", fake_generate)
+    assert asyncio.run(study.summarize_document(str(notes)))["sections"][0]["pages"] == []
+    assert asyncio.run(study.make_flashcards(str(notes)))[0]["page"] is None
+
+
+def test_page_numbers_outside_the_document_are_dropped(tmp_path, monkeypatch):
+    pdf = tmp_path / "os.pdf"
+    make_pdf(str(pdf))  # 2 pages
+    invented = dict(SUMMARY, sections=[{"heading": "Paging", "points": ["TLB"], "pages": [2, 9]}])
+
+    async def fake_generate(prompt, **kwargs):
+        return json.dumps(invented)
+
+    monkeypatch.setattr(study, "generate", fake_generate)
+    assert asyncio.run(study.summarize_document(str(pdf)))["sections"][0]["pages"] == [2]

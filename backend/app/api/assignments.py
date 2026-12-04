@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, BackgroundTasks, UploadFile, File, Form
+from app.storage import persist
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
@@ -177,6 +178,7 @@ async def submit_file(
     with open(upload_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
+    await persist(upload_path)  # keep a copy in MongoDB (free hosts wipe their disks)
     file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
     
     submission = Submission(

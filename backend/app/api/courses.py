@@ -12,6 +12,7 @@ from app.models.user import User, UserRole
 from beanie import PydanticObjectId
 from app.utils.file_types import UnsupportedFile
 from app.utils.ocr import convert_file
+from app.storage import persist
 from app.rag.store import (
     DocChunk,
     delete_course_chunks,
@@ -186,6 +187,7 @@ async def upload_material(
         upload_path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=str(e))
     unique_filename = upload_path.name
+    await persist(upload_path)  # keep a copy in MongoDB (free hosts wipe their disks)
     file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
     
     if not hasattr(topic, 'materials') or topic.materials is None:
@@ -238,6 +240,7 @@ async def upload_material_by_topic(
         upload_path.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=str(e))
     unique_filename = upload_path.name
+    await persist(upload_path)  # keep a copy in MongoDB (free hosts wipe their disks)
     file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
     
     material = Material(title=file.filename, url=file_url, type=upload_path.suffix.lstrip(".") or "file")
@@ -381,7 +384,7 @@ async def reindex_course(course_id: str):
     indexed, skipped = [], []
     for topic in topics:
         for m in topic.materials or []:
-            path = local_path_for_url(m.url)
+            path = await local_path_for_url(m.url)
             if not path:
                 skipped.append(m.title)
                 continue

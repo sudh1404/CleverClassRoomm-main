@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from pymongo import AsyncMongoClient
 
 from app.api import api_router
+from app.storage import ensure_local, init_storage
 from app.models.user import User
 from app.models.course import Course, Topic
 from app.models.assignment import Assignment, Submission
@@ -29,6 +30,7 @@ DATABASE_NAME = "asc_db"
 async def lifespan(app: FastAPI):
     # Startup
     client = AsyncMongoClient(MONGO_URL)
+    init_storage(client[DATABASE_NAME])
     await init_beanie(database=client[DATABASE_NAME], document_models=[
         User, Course, Topic, Assignment, Submission, Quiz, QuizResult, Enrollment, CalendarEvent, ChatSession, DocChunk, StudyDoc
     ])
@@ -67,6 +69,8 @@ origins = [
     "http://127.0.0.1:3001",
     "http://localhost:5173", # Common Vite port
 ]
+# Deployed frontend address(es), e.g. FRONTEND_ORIGINS=https://cleverclassroom.vercel.app
+origins += [o.strip().rstrip("/") for o in os.getenv("FRONTEND_ORIGINS", "").split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
@@ -93,22 +97,15 @@ async def global_exception_handler(request, exc):
 
 app.include_router(api_router, prefix="/api/v1")
 
-# Serve uploaded files from both current and legacy locations.
-BACKEND_DIR = Path(__file__).resolve().parent
-UPLOAD_DIR_PRIMARY = BACKEND_DIR / "uploads"
-UPLOAD_DIR_LEGACY = BACKEND_DIR.parent / "uploads"
-UPLOAD_DIR_PRIMARY.mkdir(parents=True, exist_ok=True)
-UPLOAD_DIR_LEGACY.mkdir(parents=True, exist_ok=True)
-
-
 @app.get("/uploads/{file_path:path}")
 async def serve_upload(file_path: str):
-    candidates = [UPLOAD_DIR_PRIMARY / file_path, UPLOAD_DIR_LEGACY / file_path]
-    for candidate in candidates:
-        if candidate.exists() and candidate.is_file():
-            return FileResponse(candidate)
+    """Serve an uploaded file, restoring it from MongoDB if the host's disk was wiped."""
     from fastapi import HTTPException
-    raise HTTPException(status_code=404, detail="File not found")
+
+    local = await ensure_local(file_path)
+    if local is None or not local.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(local)
 
 
 @app.get("/")

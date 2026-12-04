@@ -13,6 +13,11 @@ T = TypeVar("T", bound=BaseModel)
 MAX_DOC_CHARS = 150_000  # generous: flash models read long inputs well
 
 
+def has_pages(file_path: str) -> bool:
+    """True for paged documents (PDFs, slides, sheets, EPUB chapters); False for Word, web and text files."""
+    return any(page is not None for page, _ in extract_pages(file_path))
+
+
 def document_text(file_path: str, max_chars: int = MAX_DOC_CHARS) -> str:
     """The document's text with [Page n] markers, so outputs can point back to pages."""
     parts, total = [], 0
@@ -56,7 +61,7 @@ Return ONLY JSON with this schema:
 }}
 
 Rules: 4-10 sections that follow the document's structure; only facts from the document; up to 12 key terms;
-page numbers come from the [Page n] markers.
+page numbers come only from the [Page n] markers. If the document has no [Page n] markers, use an empty list for "pages".
 
 Document:
 {text}
@@ -67,7 +72,8 @@ FLASHCARD_PROMPT = """You are an expert study assistant. Write {count} flashcard
 Return ONLY JSON: {{"cards": [{{"front": "a question or term", "back": "a concise answer (1-3 sentences)", "page": page number or null}}]}}
 
 Rules: cover the whole document, not just the start; mix definitions, explanations and applications;
-no duplicate cards; only facts from the document; page numbers come from the [Page n] markers.
+no duplicate cards; only facts from the document; page numbers come only from the [Page n] markers
+(use null when the document has none).
 
 Document:
 {text}
@@ -78,7 +84,13 @@ async def summarize_document(file_path: str) -> dict:
     text = await asyncio.to_thread(document_text, file_path)
     if not text.strip():
         raise ValueError("This file has no readable text (it may be a scanned PDF).")
-    return (await generate_structured(SUMMARY_PROMPT.format(text=text), DocSummaryOut)).model_dump()
+    summary = (await generate_structured(SUMMARY_PROMPT.format(text=text), DocSummaryOut)).model_dump()
+    # Never show page references the document doesn't have (models sometimes invent them).
+    paged = await asyncio.to_thread(has_pages, file_path)
+    page_count = text.count("[Page ")
+    for section in summary["sections"]:
+        section["pages"] = [p for p in section["pages"] if paged and 1 <= p <= max(page_count, 1)]
+    return summary
 
 
 async def make_flashcards(file_path: str, count: int = 12) -> list[dict]:
@@ -86,8 +98,11 @@ async def make_flashcards(file_path: str, count: int = 12) -> list[dict]:
     if not text.strip():
         raise ValueError("This file has no readable text (it may be a scanned PDF).")
     out = await generate_structured(FLASHCARD_PROMPT.format(text=text, count=count), FlashcardsOut)
+    paged = await asyncio.to_thread(has_pages, file_path)
     seen, cards = set(), []
     for card in out.cards:
+        if not paged:
+            card.page = None
         key = card.front.strip().lower()
         if key not in seen:
             seen.add(key)
