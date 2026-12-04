@@ -1,0 +1,46 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python (backend)
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+env/
+
+# Node / Next (frontend)
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# Build artifacts
+build/
+
+# App runtime storage
+uploads/
+backend/uploads/
+
+# Local databases
+*.db
+*.sqlite3
