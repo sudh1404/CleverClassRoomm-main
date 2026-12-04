@@ -22,7 +22,22 @@ from app.rag.store import DocChunk
 from app.models.study_doc import StudyDoc
 
 # MongoDB connection URL
-MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
+def _clean_mongo_url(raw: str) -> str:
+    """Tolerate common copy-paste mistakes in MONGO_URL: quotes, spaces, invisible characters,
+    or the whole "MONGO_URL=..." line pasted as the value."""
+    url = raw or ""
+    for invisible in ("\ufeff", "\u200b", "\u200c", "\u200d", "\u00a0", "\u2060"):
+        url = url.replace(invisible, "")
+    url = url.strip().strip("\"'\u201c\u201d\u2018\u2019").strip()
+    if url.upper().startswith("MONGO_URL="):
+        url = url.split("=", 1)[1].strip().strip("\"'\u201c\u201d\u2018\u2019").strip()
+    return url or "mongodb://localhost:27017"
+
+
+MONGO_URL = _clean_mongo_url(os.getenv("MONGO_URL", ""))
+if not MONGO_URL.startswith(("mongodb://", "mongodb+srv://")):
+    # Only the first characters are shown, so the password never appears in the logs.
+    print(f"[Startup] MONGO_URL must start with mongodb+srv:// but starts with {MONGO_URL[:14]!r}")
 PUBLIC_API_BASE_URL = os.getenv("PUBLIC_API_BASE_URL", "http://127.0.0.1:8001")
 DATABASE_NAME = "asc_db"
 

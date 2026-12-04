@@ -6,6 +6,7 @@ from typing import List, Dict, Any
 from langchain_core.prompts import PromptTemplate
 
 from app.llm_client import friendly_error, generate
+from app.llm_config import clean_secret, get_api_key
 from app.llm_config import GEMINI_MODEL
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
@@ -48,17 +49,18 @@ def _candidate_keys() -> List[str]:
     keys: List[str] = []
     
     # Dedicated chatbot API key (separate quota from quiz generation)
-    chat_key = os.getenv("CHATBOT_API_KEY")
+    chat_key = clean_secret(os.getenv("CHATBOT_API_KEY", ""), "CHATBOT_API_KEY")
     if chat_key:
         keys.append(chat_key)
         
     # Fallback to general API key
-    if GOOGLE_API_KEY:
-        keys.append(GOOGLE_API_KEY)
+    main_key = get_api_key()
+    if main_key:
+        keys.append(main_key)
         
     # Support multiple rotation keys if provided
     if GOOGLE_API_KEYS:
-        parts = [k.strip() for k in GOOGLE_API_KEYS.split(",") if k.strip()]
+        parts = [clean_secret(k) for k in GOOGLE_API_KEYS.split(",") if clean_secret(k)]
         keys.extend(parts)
         
     return list(dict.fromkeys(keys))

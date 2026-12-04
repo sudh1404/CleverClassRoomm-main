@@ -96,5 +96,5 @@ def friendly_error(error: Exception) -> str:
         return "The AI model set in backend/.env isn't available. Check GEMINI_MODEL."
     msg = str(error)
     if "api key" in msg.lower() or "401" in msg or "403" in msg:
-        return "Gemini rejected the API key. Check GOOGLE_API_KEY in backend/.env."
+        return "Gemini rejected the API key. Check GOOGLE_API_KEY (backend/.env locally, or Environment on Render)."
     return msg[:300]
