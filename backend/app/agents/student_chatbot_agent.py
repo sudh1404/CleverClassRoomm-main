@@ -1,10 +1,12 @@
 import os
 import time
 import json
-import google.generativeai as genai
 from typing import List, Dict, Any
 
 from langchain_core.prompts import PromptTemplate
+
+from app.llm_client import friendly_error, generate
+from app.llm_config import GEMINI_MODEL
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
 GOOGLE_API_KEYS = os.getenv("GOOGLE_API_KEYS", "")
@@ -20,8 +22,8 @@ Class Context (Topics & Materials):
 Student Mastery Snapshot:
 {student_snapshot}
 
-Uploaded Document Text (if any):
-{document_text}
+Retrieved Excerpts (from course materials and any file the student uploaded):
+{retrieved_context}
 
 Conversation History:
 {history}
@@ -36,7 +38,7 @@ Instructions:
    - If they ask for a "detailed" explanation, or if they ask you to explain a complex mechanism, go deep with step-by-step breakdowns and examples.
 2. **Patience & Tone**: Imagine you are sitting next to the student, patiently walking them through the concept. Use a warm, encouraging tone.
 3. **Diagrams**: Use Markdown `mermaid` diagrams (e.g., flowchart LR, sequenceDiagram) *only when helpful* to explain relationships, flows, or architectures. Do not force a diagram if the question is simple.
-4. **Document Usage**: If the user provided 'Uploaded Document Text', use it extensively to answer their question.
+4. **Grounding & Citations**: Base your answer on the Retrieved Excerpts whenever they are relevant, and cite them inline as [1], [2] etc. matching the excerpt numbers. Never invent a citation number. If the excerpts do not cover the question, say so briefly and answer from general knowledge without citations. When the student attached a file, its passages are in the excerpts: never ask them to describe or paste its contents. For broad requests like "help me study this", outline the main topics from the excerpts and offer to go deeper into each.
 5. **Formatting**: Use Markdown formatting (headers, bold text, bullet points) naturally to make the response visually organized and easy to read. Do not use a rigid, robotic output structure; let the structure flow naturally based on the question.
 """
 )
@@ -118,42 +120,11 @@ def _select_relevant_class_points(question: str, class_context: str) -> list[str
     return selected
 
 
-def _general_explanation(question: str) -> str:
-    return (
-        "This concept involves understanding the basic principles, identifying the core problem, "
-        "and applying a systematic step-by-step solution. It is characterized by its efficiency "
-        "and widespread application in academic and industrial problem-solving."
-    )
-
-
-def _practice_checks(question: str) -> str:
-    return (
-        "1) Verify the edge cases.\n"
-        "2) Test with a standard input.\n"
-        "3) Analyze time/space complexity."
-    )
-
-
-def _next_step_hint(question: str) -> str:
-    q = question.lower()
-    if "code" in q or "implement" in q or "reversal" in q:
-        return "Try writing a short implementation and share it; I will point out exact fixes line by line."
-    return "Share the exact sub-part that is confusing, and I will explain it with one focused example."
-
-
 def _fallback_answer(question: str, student_snapshot: str, class_context: str) -> str:
-    general = _general_explanation(question)
-    practice = _practice_checks(question)
-
     return (
-        "## Quick Answer\n"
-        "I am currently operating in offline mode as I couldn't reach the AI model, but I can still provide a general overview of this topic.\n\n"
-        "## Deep Dive / Why\n"
-        f"The topic '{question}' is a fundamental concept. {general}\n\n"
-        "## Step-by-Step / Examples\n"
-        f"To master this, follow these steps:\n{practice}\n\n"
-        "## Pro Tip / Next Concept\n"
-        "Try to implement a small version of this concept yourself to see it in action!"
+        "I couldn't reach the AI model just now, so I can't write a full answer. "
+        "Please try again in a minute. If this keeps happening, check that the backend is running "
+        "with a valid `GOOGLE_API_KEY` and `GEMINI_MODEL` in `backend/.env` (restart it after editing `.env`)."
     )
 
 
@@ -162,7 +133,7 @@ async def generate_personalized_student_answer(
     student_snapshot: str,
     class_context: str,
     history: str,
-    document_text: str = "",
+    retrieved_context: str = "",
 ) -> Dict[str, Any]:
     keys = _available_keys()
     if not keys:
@@ -176,31 +147,18 @@ async def generate_personalized_student_answer(
         question=question,
         student_snapshot=student_snapshot,
         class_context=class_context,
-        document_text=document_text or "No document provided.",
+        retrieved_context=retrieved_context or "No relevant course material was found.",
         history=history,
     )
 
     last_error_msg = ""
     for key in keys:
         try:
-            genai.configure(api_key=key)
-            # Use gemini-flash-latest which is verified to work on these keys
-            model = genai.GenerativeModel('gemini-flash-latest')
-            
-            response = await model.generate_content_async(
-                prompt_text,
-                generation_config=genai.types.GenerationConfig(
-                    max_output_tokens=8192,
-                    temperature=0.7,
-                )
-            )
-            
-            return {"answer": response.text, "mode": "model"}
+            answer = await generate(prompt_text, api_key=key, temperature=0.7, max_output_tokens=8192)
+            return {"answer": answer, "mode": "model"}
         except Exception as e:
-            err_str = str(e).lower()
-            if "exhausted" in err_str or "quota" in err_str or "429" in err_str:
-                last_error_msg = "My AI free-tier rate limits have been temporarily reached (please try again in 1 minute)."
-            print(f"Chatbot Agent Native Error with key {key[:5]}...: {e}")
+            last_error_msg = friendly_error(e)
+            print(f"[Tutor] Model call failed (model={GEMINI_MODEL}, key {key[:5]}...): {e}")
             continue
 
     if last_error_msg:

@@ -1,6 +1,6 @@
 import os
 import json
-import google.generativeai as genai
+from app.llm_client import generate
 from typing import Dict, Any, List
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
@@ -48,22 +48,11 @@ async def generate_classroom_analysis(class_data: Dict[str, Any]) -> str:
     base_prompt = teacher_prompt if role == "teacher" else student_prompt
 
     try:
-        genai.configure(api_key=api_key)
-        model = genai.GenerativeModel('gemini-flash-latest')
-        
         prompt = base_prompt.format(
             class_data=json.dumps(class_data, indent=2)
         )
         
-        response = await model.generate_content_async(
-            prompt,
-            generation_config=genai.types.GenerationConfig(
-                max_output_tokens=4096,
-                temperature=0.5,
-            )
-        )
-        
-        return response.text
+        return await generate(prompt, api_key=api_key, temperature=0.5, max_output_tokens=4096)
     except Exception as e:
         print(f"Analysis Agent Error: {e}")
         return f"I encountered an error generating your analysis: {str(e)}"

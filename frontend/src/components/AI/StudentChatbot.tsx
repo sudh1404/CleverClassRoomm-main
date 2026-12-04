@@ -20,6 +20,8 @@ type SourceItem = {
   title: string;
   url: string;
   type: string;
+  citation?: number;
+  page?: number | null;
 };
 
 export default function StudentChatbot() {
@@ -203,7 +205,7 @@ export default function StudentChatbot() {
                 rel="noreferrer"
                 className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded-md hover:bg-blue-100"
               >
-                {s.topic}: {s.title}
+                {s.citation ? `[${s.citation}] ` : ""}{s.topic}: {s.title}{s.page ? ` (p. ${s.page})` : ""}
               </a>
             ))}
           </div>

@@ -1,11 +1,14 @@
-import os
 import json
-import google.generativeai as genai
 
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+from pydantic import ValidationError
+
+from app.llm_client import generate
+from app.llm_config import get_api_key
+from app.schemas.llm_outputs import TheoryGradeOut, parse_json_reply, theory_score
+
 
 async def grade_theory_submission(description: str, text: str) -> dict:
-    if not GOOGLE_API_KEY:
+    if not get_api_key():
         return {"score": 50, "feedback": "AI Not Configured."}
 
     prompt = f"""
@@ -28,9 +31,8 @@ SCORING RULE:
 - Reward effort. If a student wrote a long, thoughtful response that has minor inaccuracies, focus on "Coverage" and "Quality" points.
 - Never give a 0 if there is any relevant text.
 
-Return ONLY a valid JSON object in this format:
+Return ONLY a valid JSON object in this format (the final weighted score is computed by the system):
 {{
-  "score": <calculated_weighted_average_0_100>,
   "breakdown": {{
     "accuracy": <0-100>,
     "coverage": <0-100>,
@@ -42,35 +44,28 @@ Return ONLY a valid JSON object in this format:
 """
 
     try:
-        genai.configure(api_key=GOOGLE_API_KEY)
-        model = genai.GenerativeModel(model_name='gemini-flash-latest')
-        
-        response = await model.generate_content_async(prompt)
-        result_text = response.text.strip()
-
-        if "```json" in result_text:
-            result_text = result_text.split("```json")[1].split("```")[0]
-        elif "```" in result_text:
-            result_text = result_text.split("```")[1].split("```")[0]
-        result_text = result_text.strip()
-
-        parsed = json.loads(result_text)
-        
-        # Add explicit breakdown to feedback
-        if "breakdown" in parsed:
-            b = parsed["breakdown"]
-            breakdown_text = f"\n\n--- Evaluation Breakdown ---\n• Accuracy: {b.get('accuracy')}/100\n• Coverage: {b.get('coverage')}/100\n• Writing Quality: {b.get('quality')}/100"
-            parsed["feedback"] += breakdown_text
-            
-        print(f"SUCCESS: Native Theory Grader generated score {parsed.get('score')}")
-        return parsed
-
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print(f"Theory Grader Native call failed: {e}")
+        reply = await generate(prompt, json_mode=True, temperature=0.2)
+        graded = TheoryGradeOut.model_validate(parse_json_reply(reply))
+        score = theory_score(graded.breakdown)
+        b = graded.breakdown
+        feedback = (
+            f"{graded.feedback}\n\n--- Evaluation Breakdown ---\n"
+            f"• Accuracy: {b.accuracy:.0f}/100\n• Coverage: {b.coverage:.0f}/100\n• Writing Quality: {b.quality:.0f}/100"
+        )
+        print(f"SUCCESS: Theory Grader score {score}")
         return {
-            "score": 75.0,
-            "feedback": "Error connecting to AI grader. Generic effort score assigned.",
-            "concepts_identified": []
+            "score": score,
+            "breakdown": b.model_dump(),
+            "feedback": feedback,
+            "concepts_identified": graded.concepts_identified,
         }
+    except (ValidationError, json.JSONDecodeError) as e:
+        print(f"Theory Grader returned invalid structured output: {e}")
+    except Exception as e:
+        print(f"Theory Grader call failed: {e}")
+
+    return {
+        "score": 75.0,
+        "feedback": "Error connecting to AI grader. Generic effort score assigned.",
+        "concepts_identified": [],
+    }

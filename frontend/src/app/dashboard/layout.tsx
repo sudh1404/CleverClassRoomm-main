@@ -24,7 +24,7 @@ export default function DashboardLayout({
 
   if (!ready) {
     return (
-      <div className="h-screen w-full bg-gray-50 flex items-center justify-center text-gray-500 font-medium">
+      <div className="h-screen w-full bg-white flex items-center justify-center text-sm text-zinc-400">
         Checking session...
       </div>
     );
@@ -34,7 +34,7 @@ export default function DashboardLayout({
   const role = auth?.role || "user";
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden font-[family-name:var(--font-geist-sans)]">
+    <div className="flex h-screen bg-white overflow-hidden">
       <Sidebar role={role as any} />
       <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {children}

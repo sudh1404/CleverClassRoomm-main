@@ -823,7 +823,6 @@ export default function StudentAssignments() {
                                     <input 
                                       type="file" 
                                       id={`file-upload-${assg._id}`} 
-                                      accept=".pdf,.ppt,.pptx,.py,.cpp"
                                       className="hidden" 
                                       onChange={(e) => setSubmissionFile(e.target.files?.[0] || null)}
                                     />
@@ -831,7 +830,7 @@ export default function StudentAssignments() {
                                       <UploadCloud className="w-6 h-6 text-gray-400" />
                                       <div>
                                         <p className="text-sm font-bold text-gray-700">{submissionFile ? submissionFile.name : "Choose a file..."}</p>
-                                        <p className="text-[10px] text-gray-400">PDF, PPT, or Code (.py, .cpp)</p>
+                                        <p className="text-[10px] text-gray-400">Any document, scan or code file</p>
                                       </div>
                                     </label>
                                   </div>

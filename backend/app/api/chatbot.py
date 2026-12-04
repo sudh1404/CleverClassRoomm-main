@@ -14,7 +14,18 @@ from app.models.course import Course, Topic
 from app.models.enrollment import Enrollment
 from app.models.user import User
 from app.models.chat_session import ChatSession, ChatTurn as DBChatTurn
-from app.utils.file_utils import extract_text_from_file
+from app.utils.file_utils import extract_pages
+from app.utils.ocr import OcrError, prepare_file
+from app.utils.file_types import UnsupportedFile
+from app.rag.chunking import chunk_pages
+from app.rag.retriever import Candidate, Hit
+from app.rag.store import (
+    candidates_from_chunks,
+    embed_chunks,
+    format_context,
+    hits_to_sources,
+    search,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = BACKEND_DIR / "uploads"
@@ -79,6 +90,52 @@ async def _build_student_snapshot(student_id: str) -> str:
     snapshot = {"name": user.name, "overall_mastery": overall, "tracked_topics": len(profile)}
     return json.dumps(snapshot, ensure_ascii=True)
 
+def _retrieval_query(question: str, previous_user_turns: list[str]) -> str:
+    """Make short follow-ups ("explain more", "and why?") searchable by adding the last question."""
+    if len(question.split()) < 6 and previous_user_turns:
+        return f"{previous_user_turns[-1]} {question}"
+    return question
+
+
+async def _retrieve(question: str, course_id: Optional[str], previous_user_turns: list[str], extra=None):
+    hits = await search(_retrieval_query(question, previous_user_turns), course_id=course_id, extra_candidates=extra, k=5)
+    hits = _ensure_upload_coverage(hits, extra or [])
+    return format_context(hits), hits_to_sources(hits)
+
+
+def _ensure_upload_coverage(hits: list[Hit], upload_candidates: list[Candidate], min_upload_hits: int = 3) -> list[Hit]:
+    """A file the student just attached must always reach the model.
+
+    Broad requests ("help me study this pdf", "summarise this") match no particular passage,
+    so search can return nothing from the upload. In that case, add the first passages of the
+    file in reading order, which gives the model the document's opening and structure.
+    """
+    if not upload_candidates:
+        return hits
+    from_upload = [h for h in hits if h.candidate in upload_candidates]
+    if len(from_upload) >= min_upload_hits:
+        return hits
+    already = {id(h.candidate) for h in hits}
+    extra = [
+        Hit(candidate=c, score=0.0, bm25_rank=None, vector_rank=None)
+        for c in upload_candidates
+        if id(c) not in already
+    ][: min_upload_hits - len(from_upload)]
+    return (from_upload + extra + [h for h in hits if h not in from_upload])[:6]
+
+
+def _excerpt_answer(answer: str, rag_sources: list[dict]) -> str:
+    """When the model is unreachable, still help: show the most relevant passages we found."""
+    if not rag_sources:
+        return answer
+    lines = [answer, "", "Meanwhile, here are the most relevant passages from your materials:", ""]
+    for s in rag_sources[:3]:
+        page = f", page {s['page']}" if s.get("page") else ""
+        lines.append(f"**[{s['citation']}] {s['title']}{page}**")
+        lines.append(f"> {s['snippet']}…")
+        lines.append("")
+    return "\n".join(lines)
+
 # --- Endpoints ---
 
 @router.get("/sessions")
@@ -113,14 +170,19 @@ async def ask_student_chatbot(payload: StudentChatRequest):
         class_context, sources = await _build_class_context(course_id)
         student_snapshot = await _build_student_snapshot(student_id)
         history_text = "\n".join([f"{turn.role}: {turn.content}" for turn in payload.history[-6:]])
+        previous_user_turns = [t.content for t in payload.history if t.role == "user"]
+        retrieved_context, rag_sources = await _retrieve(question, course_id, previous_user_turns)
 
         result = await generate_personalized_student_answer(
             question=question,
             student_snapshot=student_snapshot,
             class_context=class_context,
             history=history_text or "No prior turns",
+            retrieved_context=retrieved_context,
         )
         answer = result["answer"]
+        if result.get("mode") == "fallback":
+            answer = _excerpt_answer(answer, rag_sources)
 
         session = None
         if payload.session_id:
@@ -134,7 +196,7 @@ async def ask_student_chatbot(payload: StudentChatRequest):
         session.updated_at = datetime.utcnow()
         await session.save()
 
-        return {"answer": answer, "mode": result.get("mode", "fallback"), "course_id": course_id, "session_id": str(session.id), "sources": sources[:10]}
+        return {"answer": answer, "mode": result.get("mode", "fallback"), "course_id": course_id, "session_id": str(session.id), "sources": rag_sources or sources[:10], "grounded": bool(rag_sources)}
     except HTTPException as e: raise e
     except Exception as err: raise HTTPException(status_code=500, detail=str(err))
 
@@ -154,25 +216,60 @@ async def ask_student_chatbot_with_file(
         try:
             history_list = json.loads(history)
             history_text = "\n".join([f"{turn.get('role', 'user')}: {turn.get('content', '')}" for turn in history_list[-6:]])
-        except:
+            previous_user_turns = [t.get("content", "") for t in history_list if t.get("role") == "user"]
+        except Exception:
             history_text = "No prior turns"
+            previous_user_turns = []
 
         class_context, sources = await _build_class_context(resolved_course_id)
         student_snapshot = await _build_student_snapshot(student_id)
 
-        document_text = ""
+        # The uploaded file is chunked and searched together with the course materials,
+        # instead of pasting a truncated copy of the whole file into the prompt.
+        upload_candidates = []
+        upload_chunk_count = 0
+        unreadable_reason = ""
         if file:
             unique_filename = f"{uuid.uuid4()}_{file.filename}"
             upload_path = UPLOAD_DIR / unique_filename
             with open(upload_path, "wb") as buffer: buffer.write(await file.read())
-            document_text = extract_text_from_file(str(upload_path))
-            if len(document_text) > 15000: document_text = document_text[:15000] + "... [Truncated]"
+            try:
+                prepared = Path(await prepare_file(str(upload_path)))  # images -> PDF, scanned pages -> OCR
+            except UnsupportedFile as e:
+                print(f"[Tutor] {e}")
+                prepared = None
+                unreadable_reason = str(e)
+            except OcrError as e:
+                print(f"[Tutor] {e}")
+                # An image was already converted to PDF before OCR failed; use whichever file exists.
+                as_pdf = Path(upload_path).with_suffix(".pdf")
+                prepared = as_pdf if as_pdf.exists() else Path(upload_path)
+            unique_filename = prepared.name if prepared else unique_filename
+            upload_chunks = chunk_pages(extract_pages(str(prepared))) if prepared else []
+            upload_chunk_count = len(upload_chunks)
+            vectors = await embed_chunks(upload_chunks)
+            upload_candidates = candidates_from_chunks(
+                upload_chunks,
+                {"topic": "Your upload", "title": file.filename, "url": f"/uploads/{unique_filename}", "type": "upload"},
+                vectors,
+            )
+
+        retrieved_context, rag_sources = await _retrieve(question, resolved_course_id, previous_user_turns, upload_candidates)
+        if file and upload_chunk_count == 0:
+            # Tell the model plainly, so it doesn't pretend to have read the file.
+            reason = unreadable_reason or "it contained no readable text, even after OCR"
+            retrieved_context = (
+                f"NOTE: The attached file '{file.filename}' could not be read: {reason} "
+                "Tell the student this briefly.\n\n" + retrieved_context
+            )
 
         result = await generate_personalized_student_answer(
             question=question, student_snapshot=student_snapshot, class_context=class_context,
-            history=history_text or "No prior turns", document_text=document_text
+            history=history_text or "No prior turns", retrieved_context=retrieved_context
         )
         answer = result["answer"]
+        if result.get("mode") == "fallback":
+            answer = _excerpt_answer(answer, rag_sources)
 
         session = None
         if session_id:
@@ -186,6 +283,6 @@ async def ask_student_chatbot_with_file(
         session.updated_at = datetime.utcnow()
         await session.save()
 
-        return {"answer": answer, "mode": result.get("mode", "fallback"), "course_id": resolved_course_id, "session_id": str(session.id), "sources": sources[:10], "extracted_text_length": len(document_text) if document_text else 0}
+        return {"answer": answer, "mode": result.get("mode", "fallback"), "course_id": resolved_course_id, "session_id": str(session.id), "sources": rag_sources or sources[:10], "grounded": bool(rag_sources), "upload_chunks": upload_chunk_count}
     except HTTPException as e: raise e
     except Exception as err: raise HTTPException(status_code=500, detail=str(err))

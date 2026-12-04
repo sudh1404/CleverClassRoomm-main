@@ -168,13 +168,8 @@ async def submit_file(
         raise HTTPException(status_code=400, detail="You have already submitted this assignment.")
 
     # Save file
-    file_ext = os.path.splitext(file.filename)[1].lower()
-    allowed_extensions = [".pdf", ".ppt", ".pptx", ".py", ".cpp"]
-    if file_ext not in allowed_extensions:
-        raise HTTPException(
-            status_code=400, 
-            detail=f"Unsupported file type. Allowed types: {', '.join(allowed_extensions)}"
-        )
+    # Any document or code file is accepted; its real type is detected from the contents when graded.
+    file_ext = os.path.splitext(file.filename or "")[1].lower()
 
     unique_filename = f"{uuid.uuid4()}{file_ext}"
     upload_path = UPLOAD_DIR / unique_filename

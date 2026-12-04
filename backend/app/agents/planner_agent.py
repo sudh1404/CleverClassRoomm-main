@@ -7,6 +7,8 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import PromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
+from app.llm_config import GEMINI_MODEL
+
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
 GOOGLE_API_KEYS = os.getenv("GOOGLE_API_KEYS", "")
 _KEY_COOLDOWN_UNTIL: dict[str, float] = {}
@@ -228,7 +230,7 @@ async def create_short_term_plan(
     for key in keys:
         try:
             llm = ChatGoogleGenerativeAI(
-                model="gemini-2.0-flash",
+                model=GEMINI_MODEL,
                 temperature=0.4,
                 max_output_tokens=900,
                 max_retries=0,
@@ -271,7 +273,7 @@ async def create_long_term_plan(
     for key in keys:
         try:
             llm = ChatGoogleGenerativeAI(
-                model="gemini-2.0-flash",
+                model=GEMINI_MODEL,
                 temperature=0.3,
                 max_output_tokens=1200,
                 max_retries=0,

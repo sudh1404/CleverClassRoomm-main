@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+import asyncio
+from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, File, Form
 import shutil
 import uuid
 import os
@@ -9,6 +10,15 @@ from app.models.course import Course, Topic, Material
 from app.models.enrollment import Enrollment
 from app.models.user import User, UserRole
 from beanie import PydanticObjectId
+from app.utils.file_types import UnsupportedFile
+from app.utils.ocr import convert_file
+from app.rag.store import (
+    DocChunk,
+    delete_course_chunks,
+    delete_material_chunks,
+    index_material,
+    local_path_for_url,
+)
 
 router = APIRouter()
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -152,12 +162,10 @@ async def add_material(course_id: PydanticObjectId, topic_id: PydanticObjectId, 
 async def upload_material(
     course_id: str,
     topic_id: PydanticObjectId,
+    background_tasks: BackgroundTasks,
     topic_title: str = Form(...),
     file: UploadFile = File(...)
 ):
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
-
     topic = await Topic.get(topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Topic not found")
@@ -170,26 +178,36 @@ async def upload_material(
     with open(upload_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
+    # Detect the real file type (the extension may be wrong or missing) and convert images,
+    # picture-only slides and old Office files to PDF. Scanned pages are read later, when indexing.
+    try:
+        upload_path = Path(await asyncio.to_thread(convert_file, str(upload_path)))
+    except UnsupportedFile as e:
+        upload_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=str(e))
+    unique_filename = upload_path.name
     file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
     
     if not hasattr(topic, 'materials') or topic.materials is None:
         topic.materials = []
         
-    material = Material(title=topic_title or file.filename, url=file_url, type="pdf")
+    material = Material(title=topic_title or file.filename, url=file_url, type=upload_path.suffix.lstrip(".") or "file")
     topic.materials.append(material)
     await topic.save()
-    
+
+    # Index the PDF for the RAG tutor in the background, so the upload returns immediately.
+    background_tasks.add_task(
+        index_material, course_id, str(topic.id), topic.title, material.title, file_url, str(upload_path)
+    )
     return topic
 
 @router.post("/{course_id}/materials/upload-by-topic")
 async def upload_material_by_topic(
     course_id: str,
+    background_tasks: BackgroundTasks,
     topic_name: str = Form(...),
     file: UploadFile = File(...)
 ):
-    if not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
-
     # Find or create the topic
     topic = await Topic.find_one(Topic.course_id == course_id, Topic.title == topic_name)
     if not topic:
@@ -212,12 +230,23 @@ async def upload_material_by_topic(
     with open(upload_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
+    # Detect the real file type (the extension may be wrong or missing) and convert images,
+    # picture-only slides and old Office files to PDF. Scanned pages are read later, when indexing.
+    try:
+        upload_path = Path(await asyncio.to_thread(convert_file, str(upload_path)))
+    except UnsupportedFile as e:
+        upload_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=str(e))
+    unique_filename = upload_path.name
     file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
     
-    material = Material(title=file.filename, url=file_url, type="pdf")
+    material = Material(title=file.filename, url=file_url, type=upload_path.suffix.lstrip(".") or "file")
     topic.materials.append(material)
     await topic.save()
-    
+
+    background_tasks.add_task(
+        index_material, course_id, str(topic.id), topic.title, material.title, file_url, str(upload_path)
+    )
     return topic
 
 @router.get("/{course_id}/topics")
@@ -301,6 +330,7 @@ async def delete_course(course_id: PydanticObjectId):
     await Topic.find(Topic.course_id == str(course_id)).delete()
     # Delete all enrollments for this course
     await Enrollment.find(Enrollment.course_id == str(course_id)).delete()
+    await delete_course_chunks(str(course_id))
     await course.delete()
     return {"message": "Course deleted successfully"}
 
@@ -310,6 +340,7 @@ async def delete_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId):
     topic = await Topic.get(topic_id)
     if not topic or topic.course_id != str(course_id):
         raise HTTPException(status_code=404, detail="Topic not found")
+    await delete_course_chunks(str(course_id), topic_id=str(topic_id))
     await topic.delete()
     return {"message": "Topic deleted successfully"}
 
@@ -337,5 +368,37 @@ async def delete_material(course_id: PydanticObjectId, topic_id: PydanticObjectI
     
     deleted = topic.materials.pop(material_index)
     await topic.save()
+    await delete_material_chunks(str(course_id), deleted.url)
     return {"message": f"Material '{deleted.title}' deleted", "topic": topic}
 
+
+
+@router.post("/{course_id}/reindex")
+async def reindex_course(course_id: str):
+    """Rebuild the RAG index for every uploaded file in a course (e.g. files added before RAG existed)."""
+    topics = await Topic.find(Topic.course_id == course_id).to_list()
+    await delete_course_chunks(course_id)
+    indexed, skipped = [], []
+    for topic in topics:
+        for m in topic.materials or []:
+            path = local_path_for_url(m.url)
+            if not path:
+                skipped.append(m.title)
+                continue
+            count = await index_material(course_id, str(topic.id), topic.title, m.title, m.url, str(path))
+            indexed.append({"title": m.title, "chunks": count})
+    return {"indexed": indexed, "skipped_links": skipped}
+
+
+@router.get("/{course_id}/index-status")
+async def index_status(course_id: str):
+    """How much of the course the tutor can search."""
+    chunks = await DocChunk.find(DocChunk.course_id == course_id).to_list()
+    by_material: dict[str, int] = {}
+    for c in chunks:
+        by_material[c.material_title] = by_material.get(c.material_title, 0) + 1
+    return {
+        "chunks": len(chunks),
+        "with_embeddings": sum(1 for c in chunks if c.embedding),
+        "materials": by_material,
+    }

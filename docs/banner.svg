@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="CleverClassroom: study anything with AI">
+  <rect width="1200" height="300" fill="#fafafa"/>
+  <rect x="0.5" y="0.5" width="1199" height="299" fill="none" stroke="#e4e4e7"/>
+  <g font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="80" y="128" font-size="52" font-weight="600" fill="#18181b" letter-spacing="-1">CleverClassroom</text>
+    <text x="82" y="176" font-size="22" fill="#52525b">Study anything with AI: chat with your notes, summaries,</text>
+    <text x="82" y="206" font-size="22" fill="#52525b">flashcards and quizzes, with every answer cited to the page.</text>
+  </g>
+  <!-- document -->
+  <g transform="translate(820 60)">
+    <rect x="0" y="0" width="150" height="190" rx="10" fill="#ffffff" stroke="#d4d4d8"/>
+    <rect x="22" y="30" width="90" height="10" rx="5" fill="#18181b"/>
+    <rect x="22" y="58" width="106" height="7" rx="3.5" fill="#d4d4d8"/>
+    <rect x="22" y="76" width="96" height="7" rx="3.5" fill="#d4d4d8"/>
+    <rect x="22" y="94" width="106" height="7" rx="3.5" fill="#a1a1aa"/>
+    <rect x="22" y="112" width="70" height="7" rx="3.5" fill="#d4d4d8"/>
+    <rect x="22" y="138" width="106" height="7" rx="3.5" fill="#d4d4d8"/>
+    <rect x="22" y="156" width="84" height="7" rx="3.5" fill="#d4d4d8"/>
+  </g>
+  <!-- chat bubble with a citation -->
+  <g transform="translate(940 140)">
+    <rect x="0" y="0" width="190" height="96" rx="14" fill="#18181b"/>
+    <rect x="18" y="22" width="130" height="8" rx="4" fill="#71717a"/>
+    <rect x="18" y="42" width="150" height="8" rx="4" fill="#71717a"/>
+    <rect x="18" y="62" width="96" height="8" rx="4" fill="#71717a"/>
+    <text x="124" y="71" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#fafafa">[2]</text>
+  </g>
+</svg>

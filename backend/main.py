@@ -17,6 +17,8 @@ from app.models.quiz import Quiz, QuizResult
 from app.models.calendar_event import CalendarEvent
 from app.models.enrollment import Enrollment
 from app.models.chat_session import ChatSession
+from app.rag.store import DocChunk
+from app.models.study_doc import StudyDoc
 
 # MongoDB connection URL
 MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
@@ -28,7 +30,7 @@ async def lifespan(app: FastAPI):
     # Startup
     client = AsyncMongoClient(MONGO_URL)
     await init_beanie(database=client[DATABASE_NAME], document_models=[
-        User, Course, Topic, Assignment, Submission, Quiz, QuizResult, Enrollment, CalendarEvent, ChatSession
+        User, Course, Topic, Assignment, Submission, Quiz, QuizResult, Enrollment, CalendarEvent, ChatSession, DocChunk, StudyDoc
     ])
     # Backfill course_id on existing CalendarEvents that don't have it
     try:
@@ -43,6 +45,14 @@ async def lifespan(app: FastAPI):
                 print(f"Backfilled course_id for event: {ev.title}")
     except Exception as e:
         print(f"Warning: course_id backfill skipped: {e}")
+
+    # Resume study documents that were still processing when the server last stopped.
+    import asyncio
+    from app.api.study import process_document
+
+    stuck = await StudyDoc.find(StudyDoc.status == "processing").to_list()
+    for doc in stuck:
+        asyncio.create_task(process_document(str(doc.id)))
     yield
     # Shutdown
     await client.close()
@@ -105,5 +115,4 @@ async def serve_upload(file_path: str):
 async def root():
     return {"message": "Welcome to CleverClassRoom API"}
 
-# Triggering reload
 

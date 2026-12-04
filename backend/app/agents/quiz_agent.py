@@ -1,13 +1,12 @@
-import os
-import json
 import re
+import time
 from typing import Any
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import PromptTemplate
-from langchain_core.output_parsers import StrOutputParser
+from pydantic import ValidationError
 
-# GOOGLE_API_KEY placeholder — set this in your environment before running
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+from app.llm_client import generate
+from app.llm_config import get_api_key
+from app.schemas.llm_outputs import QuizQuestionOut, parse_json_reply
 
 quiz_prompt = PromptTemplate.from_template(
     """
@@ -17,6 +16,9 @@ Generate exactly {num_questions} high-quality multiple-choice questions about th
 Difficulty: {difficulty}
 
 Topic: {topic}
+
+Course material excerpts (when present, base the questions on these so the quiz matches what was taught):
+{context}
 
 Return ONLY a valid JSON array (no markdown, no extra text) in this exact format:
 [
@@ -52,6 +54,9 @@ Topic: {topic}
 Requested Count: {num_questions}
 Requested Difficulty: {difficulty}
 
+Course material excerpts (base the questions on these when present):
+{context}
+
 Issues found in the previous draft:
 {issues}
 
@@ -69,66 +74,20 @@ Quality requirements:
 )
 
 
-def _clean_llm_json(text: str) -> str:
-    cleaned = text.strip()
-    if cleaned.startswith("```"):
-        parts = cleaned.split("```")
-        if len(parts) >= 2:
-            cleaned = parts[1]
-            if cleaned.startswith("json"):
-                cleaned = cleaned[4:]
-    return cleaned.strip()
-
-
-def _normalize_question(item: dict[str, Any]) -> dict[str, Any] | None:
+def _normalize_question(item: Any) -> dict[str, Any] | None:
+    """Validate one question against the QuizQuestionOut schema; None if it is invalid."""
     if not isinstance(item, dict):
         return None
-
-    text = str(item.get("text", "")).strip()
-    options = item.get("options", [])
-    idx = item.get("correct_option_index", None)
-    explanation = str(item.get("explanation", "")).strip()
-
-    if not text or not isinstance(options, list) or len(options) != 4:
-        return None
-
-    norm_options = [str(opt).strip() for opt in options]
-    if any(not opt for opt in norm_options):
-        return None
-    if len(set(opt.lower() for opt in norm_options)) != 4:
-        return None
-
-    bad_patterns = ["all of the above", "none of the above"]
-    for opt in norm_options:
-        low = opt.lower()
-        if any(p in low for p in bad_patterns):
-            return None
-
     try:
-        idx = int(idx)
-    except Exception:
+        return QuizQuestionOut.model_validate(item).model_dump()
+    except ValidationError:
         return None
-    if idx < 0 or idx > 3:
-        return None
-
-    if not text.endswith("?"):
-        text = f"{text}?"
-
-    text = re.sub(r"\s+", " ", text)
-    norm_options = [re.sub(r"\s+", " ", opt) for opt in norm_options]
-    if not explanation:
-        explanation = f"Correct answer is {norm_options[idx]}"
-
-    return {
-        "text": text,
-        "options": norm_options,
-        "correct_option_index": idx,
-        "explanation": explanation,
-    }
 
 
 def _validate_and_repair_questions(questions: Any, expected_count: int) -> tuple[list[dict[str, Any]], list[str]]:
     issues: list[str] = []
+    if isinstance(questions, dict) and isinstance(questions.get("questions"), list):
+        questions = questions["questions"]
     if not isinstance(questions, list):
         return [], ["Output is not a JSON array"]
 
@@ -154,50 +113,63 @@ def _validate_and_repair_questions(questions: Any, expected_count: int) -> tuple
     return normalized[:expected_count], issues
 
 
-async def _invoke_quiz_llm(prompt: PromptTemplate, topic: str, num_questions: int, difficulty: str, issues: str = "") -> list[dict[str, Any]]:
-    api_key = os.getenv("GOOGLE_API_KEY", "").strip()
-    if not api_key:
-        print("Quiz Agent Warning: No GOOGLE_API_KEY resolved at runtime.")
-    
-    llm = ChatGoogleGenerativeAI(
-        model="gemini-1.5-flash",
-        temperature=0.25,
-        google_api_key=api_key,
-    )
-    chain = prompt | llm | StrOutputParser()
-    payload = {"topic": topic, "num_questions": num_questions, "difficulty": difficulty}
+async def _invoke_quiz_llm(prompt: PromptTemplate, topic: str, num_questions: int, difficulty: str, issues: str = "", context: str = "") -> list[dict[str, Any]]:
+    payload = {
+        "topic": topic,
+        "num_questions": num_questions,
+        "difficulty": difficulty,
+        "context": context or "None provided; use general knowledge of the topic.",
+    }
     if issues:
         payload["issues"] = issues
-    result = await chain.ainvoke(payload)
-    cleaned = _clean_llm_json(result)
-    parsed = json.loads(cleaned)
+    # Gemini JSON mode via the shared client, which retries busy models and falls back to backups.
+    result = await generate(prompt.format(**payload), json_mode=True, temperature=0.25)
+    parsed = parse_json_reply(result)
     normalized, found_issues = _validate_and_repair_questions(parsed, num_questions)
     if found_issues:
-        raise ValueError("; ".join(found_issues))
+        raise ValueError("; ".join(sorted(set(found_issues))))
     return normalized
 
 
-async def generate_quiz_questions(topic: str, num_questions: int = 5, difficulty: str = "medium") -> list[dict]:
-    """
-    AI Quiz Generator Agent.
-    Calls Gemini to produce MCQs for the given topic, count, and difficulty.
-    Falls back to hardcoded mock questions if no API key is set.
-    """
-    api_key = os.getenv("GOOGLE_API_KEY", "").strip()
-    if not api_key:
-        # High-quality mock fallback
-        return _mock_questions(topic, num_questions)
+async def generate_quiz_with_meta(topic: str, num_questions: int = 5, difficulty: str = "medium", context: str = "") -> tuple[list[dict], dict]:
+    """Generate a quiz and report how it was produced.
 
+    meta["source"] is "model" (valid on the first try), "repair" (valid after the model was
+    shown its own validation errors) or "fallback" (built-in questions). Used by the evals.
+    """
+    meta: dict[str, Any] = {"source": "fallback", "attempts": 0, "issues": [], "grounded": bool(context)}
+    if not get_api_key():
+        return _mock_questions(topic, num_questions), meta
+
+    started = time.perf_counter()
     try:
-        return await _invoke_quiz_llm(quiz_prompt, topic, num_questions, difficulty)
-
+        meta["attempts"] = 1
+        questions = await _invoke_quiz_llm(quiz_prompt, topic, num_questions, difficulty, context=context)
+        meta["source"] = "model"
     except Exception as e:
+        meta["issues"].append(str(e))
         print(f"[QuizAgent] Primary quiz generation failed: {e}. Retrying with repair prompt.")
         try:
-            return await _invoke_quiz_llm(quiz_retry_prompt, topic, num_questions, difficulty, issues=str(e))
+            meta["attempts"] = 2
+            questions = await _invoke_quiz_llm(quiz_retry_prompt, topic, num_questions, difficulty, issues=str(e), context=context)
+            meta["source"] = "repair"
         except Exception as retry_err:
+            meta["issues"].append(str(retry_err))
             print(f"[QuizAgent] Retry failed: {retry_err}. Using topic-aware fallback.")
-            return _mock_questions(topic, num_questions)
+            questions = _mock_questions(topic, num_questions)
+    meta["latency_s"] = round(time.perf_counter() - started, 2)
+    return questions, meta
+
+
+async def generate_quiz_questions(topic: str, num_questions: int = 5, difficulty: str = "medium", context: str = "") -> list[dict]:
+    """
+    AI Quiz Generator Agent.
+    Calls Gemini in JSON mode, validates every question against a Pydantic schema, and on
+    failure retries once with the validation errors fed back to the model.
+    Falls back to built-in questions if no API key is set or both attempts fail.
+    """
+    questions, _ = await generate_quiz_with_meta(topic, num_questions, difficulty, context)
+    return questions
 
 
 def _mock_questions(topic: str, num_questions: int = 5) -> list[dict]:

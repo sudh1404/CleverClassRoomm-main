@@ -1,0 +1,9 @@
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+uploads/
+.pytest_cache/
+tests/
+evals/results/retrieval_questions.json

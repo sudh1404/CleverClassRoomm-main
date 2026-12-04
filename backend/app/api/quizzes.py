@@ -4,6 +4,7 @@ from typing import List, Optional
 from app.models.quiz import Quiz, Question, QuizResult
 from beanie import PydanticObjectId
 from app.agents.quiz_agent import generate_quiz_questions
+from app.rag.store import format_context, search
 from app.agents.analytics import update_knowledge_profile
 
 router = APIRouter()
@@ -64,10 +65,15 @@ async def ai_generate_quiz(payload: AIQuizGenerate):
     Calls the Quiz Agent (Gemini or mock) to generate MCQ questions
     for the provided topic and saves the resulting Quiz to MongoDB.
     """
+    # Ground the quiz in the course's own uploaded materials when they cover the topic.
+    hits = await search(payload.topic, course_id=str(payload.course_id), k=6)
+    context = format_context(hits, max_chars_per_chunk=900) if hits else ""
+
     raw_questions = await generate_quiz_questions(
         payload.topic,
         num_questions=payload.num_questions,
         difficulty=payload.difficulty,
+        context=context,
     )
 
     questions = [
@@ -95,6 +101,7 @@ async def ai_generate_quiz(payload: AIQuizGenerate):
         "quiz_id": str(quiz.id),
         "title": quiz.title,
         "question_count": len(questions),
+        "grounded_in_materials": bool(hits),
     }
 
 

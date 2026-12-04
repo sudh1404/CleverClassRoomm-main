@@ -1,20 +1,124 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-:root {
-  --background: #ffffff;
-  --foreground: #000000;
-}
-
+/*
+  Minimal theme: one neutral accent (near-black) instead of blue/purple/indigo.
+  The accent families are remapped here, so every page picks up the new look.
+  Green, amber and red are kept for status colours (success, warning, error).
+*/
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: #ffffff;
+  --color-foreground: #18181b;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-blue-50: #fafafa;
+  --color-blue-100: #f4f4f5;
+  --color-blue-200: #e4e4e7;
+  --color-blue-300: #d4d4d8;
+  --color-blue-400: #a1a1aa;
+  --color-blue-500: #52525b;
+  --color-blue-600: #18181b;
+  --color-blue-700: #27272a;
+  --color-blue-800: #27272a;
+  --color-blue-900: #18181b;
+  --color-blue-950: #09090b;
+  --color-indigo-50: #fafafa;
+  --color-indigo-100: #f4f4f5;
+  --color-indigo-200: #e4e4e7;
+  --color-indigo-300: #d4d4d8;
+  --color-indigo-400: #a1a1aa;
+  --color-indigo-500: #52525b;
+  --color-indigo-600: #18181b;
+  --color-indigo-700: #27272a;
+  --color-indigo-800: #27272a;
+  --color-indigo-900: #18181b;
+  --color-indigo-950: #09090b;
+  --color-purple-50: #fafafa;
+  --color-purple-100: #f4f4f5;
+  --color-purple-200: #e4e4e7;
+  --color-purple-300: #d4d4d8;
+  --color-purple-400: #a1a1aa;
+  --color-purple-500: #52525b;
+  --color-purple-600: #18181b;
+  --color-purple-700: #27272a;
+  --color-purple-800: #27272a;
+  --color-purple-900: #18181b;
+  --color-purple-950: #09090b;
+  --color-violet-50: #fafafa;
+  --color-violet-100: #f4f4f5;
+  --color-violet-200: #e4e4e7;
+  --color-violet-300: #d4d4d8;
+  --color-violet-400: #a1a1aa;
+  --color-violet-500: #52525b;
+  --color-violet-600: #18181b;
+  --color-violet-700: #27272a;
+  --color-violet-800: #27272a;
+  --color-violet-900: #18181b;
+  --color-violet-950: #09090b;
+  --color-cyan-50: #fafafa;
+  --color-cyan-100: #f4f4f5;
+  --color-cyan-200: #e4e4e7;
+  --color-cyan-300: #d4d4d8;
+  --color-cyan-400: #a1a1aa;
+  --color-cyan-500: #52525b;
+  --color-cyan-600: #18181b;
+  --color-cyan-700: #27272a;
+  --color-cyan-800: #27272a;
+  --color-cyan-900: #18181b;
+  --color-cyan-950: #09090b;
+  --color-sky-50: #fafafa;
+  --color-sky-100: #f4f4f5;
+  --color-sky-200: #e4e4e7;
+  --color-sky-300: #d4d4d8;
+  --color-sky-400: #a1a1aa;
+  --color-sky-500: #52525b;
+  --color-sky-600: #18181b;
+  --color-sky-700: #27272a;
+  --color-sky-800: #27272a;
+  --color-sky-900: #18181b;
+  --color-sky-950: #09090b;
+  --color-pink-50: #fafafa;
+  --color-pink-100: #f4f4f5;
+  --color-pink-200: #e4e4e7;
+  --color-pink-300: #d4d4d8;
+  --color-pink-400: #a1a1aa;
+  --color-pink-500: #52525b;
+  --color-pink-600: #18181b;
+  --color-pink-700: #27272a;
+  --color-pink-800: #27272a;
+  --color-pink-900: #18181b;
+  --color-pink-950: #09090b;
+  --color-fuchsia-50: #fafafa;
+  --color-fuchsia-100: #f4f4f5;
+  --color-fuchsia-200: #e4e4e7;
+  --color-fuchsia-300: #d4d4d8;
+  --color-fuchsia-400: #a1a1aa;
+  --color-fuchsia-500: #52525b;
+  --color-fuchsia-600: #18181b;
+  --color-fuchsia-700: #27272a;
+  --color-fuchsia-800: #27272a;
+  --color-fuchsia-900: #18181b;
+  --color-fuchsia-950: #09090b;
+
+  /* Softer shadows and smaller corners everywhere */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-md: 0 1px 3px 0 rgb(0 0 0 / 0.06);
+  --shadow-lg: 0 2px 6px -1px rgb(0 0 0 / 0.06);
+  --shadow-xl: 0 4px 12px -2px rgb(0 0 0 / 0.08);
+  --shadow-2xl: 0 8px 24px -4px rgb(0 0 0 / 0.1);
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #ffffff;
+  color: #18181b;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Heavy "black" weights read as loud; cap them at semibold for a calmer look. */
+.font-black,
+.font-extrabold {
+  font-weight: 600;
 }

@@ -212,7 +212,7 @@ export default function CourseNotes() {
                 <BookOpen className="w-16 h-16 text-gray-200 mx-auto mb-4" />
                 <h3 className="text-xl font-bold text-gray-900 mb-2">No educational materials yet.</h3>
                 <p className="text-gray-500 max-w-sm mx-auto">
-                    {isTeacher ? "Get started by creating your first Topic and uploading PDFs or transcripts." : "Your teacher has not uploaded any materials for this classroom yet."}
+                    {isTeacher ? "Get started by creating your first Topic and uploading notes, slides, scans or any document." : "Your teacher has not uploaded any materials for this classroom yet."}
                 </p>
             </div>
         ) : (
@@ -346,7 +346,7 @@ export default function CourseNotes() {
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
                     <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl">
                         <div className="flex items-center justify-between mb-6">
-                            <h3 className="text-xl font-black">Upload Educational PDF</h3>
+                            <h3 className="text-xl font-black">Upload Course Material</h3>
                             <button onClick={() => setShowUploadModal(false)} className="p-1 hover:bg-gray-100 rounded-full transition-colors">
                                 <Plus className="w-5 h-5 text-gray-400 rotate-45" />
                             </button>
@@ -368,10 +368,9 @@ export default function CourseNotes() {
                                 <p className="mt-1 text-[10px] text-gray-400 font-medium italic">Type a new name to auto-create a topic.</p>
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1.5">PDF File</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1.5">File</label>
                                 <input 
                                     type="file" 
-                                    accept=".pdf"
                                     onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
                                     className="w-full p-4 border-2 border-dashed border-gray-200 rounded-xl outline-none hover:border-amber-500 transition-colors" 
                                 />
