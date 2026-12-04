@@ -3,10 +3,12 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
 import { api } from "@/lib/api";
 
 export default function SignupPage() {
   const router = useRouter();
+  useRedirectIfSignedIn();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

@@ -3,11 +3,13 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
 import { api } from "@/lib/api";
 import { saveAuthUser } from "@/lib/auth";
 
 export default function Login() {
   const router = useRouter();
+  useRedirectIfSignedIn();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
