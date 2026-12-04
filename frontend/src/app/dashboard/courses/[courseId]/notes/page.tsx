@@ -17,8 +17,8 @@ import {
   X,
   Plus
 } from "lucide-react";
-import { api } from "@/lib/api";
-import { getAuthUser } from "@/lib/auth";
+import { api, apiError, fileUrl } from "@/lib/api";
+import { useCourseRole } from "@/lib/useCourseRole";
 
 interface MaterialItem {
   title: string;
@@ -37,7 +37,7 @@ export default function CourseNotes() {
   const params = useParams();
   const courseId = params.courseId as string;
 
-  const [isTeacher, setIsTeacher] = useState(false);
+  const { isTeacher } = useCourseRole(courseId);
   const [loading, setLoading] = useState(true);
   const [topics, setTopics] = useState<TopicItem[]>([]);
 
@@ -51,31 +51,14 @@ export default function CourseNotes() {
   const [editingTopicId, setEditingTopicId] = useState<string | null>(null);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    const auth = getAuthUser();
-    if (!auth) return;
-    
     const loadData = async () => {
       setLoading(true);
       try {
-        // Fetch course details and topics in parallel
-        const [courseRes, topicsRes] = await Promise.all([
-           api.get(`/courses/${courseId}`).catch(() => null),
-           api.get(`/courses/${courseId}/topics`).catch(() => ({ data: [] }))
-        ]);
-        
-        const courseData = courseRes?.data;
-        if (courseData) {
-          // Ownership check: matches teacher_id OR matches the user's profile if they are a teacher
-          if (courseData.teacher_id === auth.id || auth.role === "teacher") {
-            setIsTeacher(true);
-          }
-        } else if (auth.role === "teacher") {
-           // Fallback for role-based access if course details are elusive
-           setIsTeacher(true);
-        }
-
+        const topicsRes = await api.get(`/courses/${courseId}/topics`).catch(() => ({ data: [] }));
         setTopics(topicsRes.data || []);
       } catch (e) {
         console.error("Notes loadData error:", e);
@@ -110,7 +93,7 @@ export default function CourseNotes() {
       setTopicDesc("");
       const res = await api.get(`/courses/${courseId}/topics`);
       setTopics(res.data || []);
-    } catch (e) { console.error(e); }
+    } catch (e) { setNotice(apiError(e, "Couldn't save the topic.")); }
   };
 
   const handleDeleteTopic = async (topicId: string) => {
@@ -119,7 +102,7 @@ export default function CourseNotes() {
       await api.delete(`/courses/${courseId}/topics/${topicId}`);
       const res = await api.get(`/courses/${courseId}/topics`);
       setTopics(res.data || []);
-    } catch (e) { console.error(e); }
+    } catch (e) { setNotice(apiError(e, "That didn't work. Please try again.")); }
   };
 
   const handleDeleteMaterial = async (topicId: string, index: number) => {
@@ -128,7 +111,7 @@ export default function CourseNotes() {
       await api.delete(`/courses/${courseId}/topics/${topicId}/materials/${index}`);
       const res = await api.get(`/courses/${courseId}/topics`);
       setTopics(res.data || []);
-    } catch (e) { console.error(e); }
+    } catch (e) { setNotice(apiError(e, "That didn't work. Please try again.")); }
   };
 
   const openEditModal = (topic: TopicItem) => {
@@ -138,37 +121,49 @@ export default function CourseNotes() {
     setShowTopicModal(true);
   };
 
+  const openUpload = () => {
+    setUploadError("");
+    setUploadFile(null);
+    // Default to the first topic so the button works straight away.
+    setSelectedTopicName((prev) => prev || topics[0]?.title || "General");
+    setShowUploadModal(true);
+  };
+
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadFile || !selectedTopicName.trim()) return;
+    if (!uploadFile) {
+      setUploadError("Choose a file first.");
+      return;
+    }
+    const topicName = selectedTopicName.trim() || "General";
 
     setUploading(true);
+    setUploadError("");
     try {
       const formData = new FormData();
       formData.append("file", uploadFile);
-      formData.append("topic_name", selectedTopicName.trim());
-      
-      await api.post(`/courses/${courseId}/materials/upload-by-topic`, formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-      
+      formData.append("topic_name", topicName);
+
+      // Let the browser set the multipart boundary itself.
+      await api.post(`/courses/${courseId}/materials/upload-by-topic`, formData);
+
       setShowUploadModal(false);
       setUploadFile(null);
-      setSelectedTopicName("");
+      setNotice(`"${uploadFile.name}" uploaded to ${topicName}. The tutor can use it in a minute or two.`);
       const res = await api.get(`/courses/${courseId}/topics`);
       setTopics(res.data || []);
-    } catch (e) { 
-      console.error(e); 
-      alert("Upload failed. Please try again.");
-    } finally { 
-      setUploading(false); 
+    } catch (e) {
+      console.error(e);
+      setUploadError(apiError(e, "Upload failed. Check your connection and try again (the server may take up to a minute to wake up)."));
+    } finally {
+      setUploading(false);
     }
   };
 
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-gray-50 border-t border-gray-100">
       <TopNav title="Class Notes" />
-      <main className="flex-1 p-6 lg:p-8 max-w-6xl mx-auto w-full">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
         
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
@@ -192,7 +187,7 @@ export default function CourseNotes() {
                           <Plus className="w-4 h-4" /> New Topic
                        </button>
                        <button 
-                         onClick={() => setShowUploadModal(true)}
+                         onClick={openUpload}
                          className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
                        >
                           <UploadCloud className="w-4 h-4" /> Upload Note
@@ -201,6 +196,13 @@ export default function CourseNotes() {
                 )}
             </div>
         </div>
+
+        {notice && (
+            <p className="mb-6 text-sm text-gray-700 bg-white border border-gray-200 rounded-xl px-4 py-3 flex items-start justify-between gap-3">
+                <span>{notice}</span>
+                <button onClick={() => setNotice("")} className="text-gray-400 hover:text-gray-700" aria-label="Dismiss"><X className="w-4 h-4" /></button>
+            </p>
+        )}
 
         {/* Content */}
         {loading ? (
@@ -219,7 +221,7 @@ export default function CourseNotes() {
             <div className="space-y-8">
                 {topics.map((topic) => (
                     <div key={topic._id} className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
-                        <div className="px-8 py-6 border-b border-gray-50 bg-gray-50/50 flex justify-between items-start">
+                        <div className="px-5 sm:px-8 py-6 border-b border-gray-50 bg-gray-50/50 flex justify-between items-start">
                             <div>
                                 <h3 className="text-lg font-black text-gray-900 tracking-tight flex items-center gap-2">
                                     <FileText className="w-5 h-5 text-amber-500" />
@@ -251,13 +253,14 @@ export default function CourseNotes() {
                         <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {topic.materials && topic.materials.map((m, idx) => {
                                 // Sanitize URL to handle port changes (8000 -> 8001)
-                                const sanitizedUrl = m.url.replace(':8000/', ':8001/');
+                                const sanitizedUrl = fileUrl(m.url);
                                 
                                 return (
                                     <div key={idx} className="relative group">
                                         <motion.a
                                             href={sanitizedUrl}
                                             target="_blank"
+                                            rel="noreferrer"
                                             whileHover={{ scale: 1.02 }}
                                             className="block p-4 rounded-2xl border border-gray-50 bg-white hover:border-amber-100 hover:bg-amber-50/30 transition-all"
                                         >
@@ -279,7 +282,7 @@ export default function CourseNotes() {
                                     {isTeacher && (
                                         <button 
                                             onClick={(e) => { e.preventDefault(); handleDeleteMaterial(topic._id, idx); }}
-                                            className="absolute top-2 right-2 p-1.5 bg-white shadow-sm border border-gray-100 rounded-full text-gray-400 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-all z-10"
+                                            className="absolute top-2 right-2 p-1.5 bg-white shadow-sm border border-gray-100 rounded-full text-gray-400 hover:text-rose-600 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all z-10"
                                             title="Delete Material"
                                         >
                                             <X className="w-3 h-3" />
@@ -365,21 +368,25 @@ export default function CourseNotes() {
                                 <datalist id="existing-topics">
                                     {topics.map(t => <option key={t._id} value={t.title} />)}
                                 </datalist>
-                                <p className="mt-1 text-[10px] text-gray-400 font-medium italic">Type a new name to auto-create a topic.</p>
+                                <p className="mt-1 text-xs text-gray-400">Pick a topic or type a new name to create one.</p>
                             </div>
                             <div>
                                 <label className="block text-sm font-bold text-gray-700 mb-1.5">File</label>
                                 <input 
                                     type="file" 
-                                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                                    onChange={(e) => { setUploadFile(e.target.files?.[0] || null); setUploadError(""); }}
                                     className="w-full p-4 border-2 border-dashed border-gray-200 rounded-xl outline-none hover:border-amber-500 transition-colors" 
                                 />
                             </div>
+                            <p className="text-xs text-gray-400">PDFs, slides, Word files, photos and scans all work.</p>
+                            {uploadError && (
+                                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{uploadError}</p>
+                            )}
                             <div className="flex justify-end gap-3 pt-4">
                                 <button type="button" onClick={() => setShowUploadModal(false)} className="px-6 py-3 font-bold text-gray-500 hover:bg-gray-100 rounded-xl transition-colors">Cancel</button>
                                 <button 
                                     type="submit" 
-                                    disabled={uploading || !uploadFile || !selectedTopicName.trim()}
+                                    disabled={uploading}
                                     className="px-8 py-3 bg-amber-600 text-white font-black rounded-xl hover:bg-amber-700 transition-colors disabled:bg-amber-300 flex items-center gap-2"
                                 >
                                     {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <UploadCloud className="w-5 h-5" />}

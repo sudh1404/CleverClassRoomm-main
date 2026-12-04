@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { Menu } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
 import ThemeToggle from "@/components/ui/ThemeToggle";
-import { getAuthUser } from "@/lib/auth";
+import { getAuthUser, needsRoleChoice } from "@/lib/auth";
+import RoleChoice from "@/components/auth/RoleChoice";
 
 export default function DashboardLayout({
   children,
@@ -16,6 +17,7 @@ export default function DashboardLayout({
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mustChoose, setMustChoose] = useState(false);
 
   useEffect(() => {
     const user = getAuthUser();
@@ -23,6 +25,7 @@ export default function DashboardLayout({
       router.replace("/login");
       return;
     }
+    setMustChoose(needsRoleChoice(user));
     setReady(true);
   }, [router]);
 
@@ -36,10 +39,13 @@ export default function DashboardLayout({
 
   const auth = getAuthUser();
   const role = auth?.role || "user";
+  // Remount the page after the role is chosen so it reloads with the new permissions.
+  const pageKey = mustChoose ? "choose" : role;
 
   return (
     <div className="flex h-[100dvh] bg-white overflow-hidden">
-      <Sidebar role={role as "student" | "teacher" | "user"} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+      {mustChoose && <RoleChoice onDone={() => setMustChoose(false)} />}
+      <Sidebar role={role as "student" | "teacher" | "user" | "admin"} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0">
         {/* Phone header: menu button opens the sidebar as a drawer */}
         <div className="md:hidden flex items-center justify-between h-12 px-2 border-b border-zinc-200 bg-white shrink-0">
@@ -56,7 +62,7 @@ export default function DashboardLayout({
           </Link>
           <ThemeToggle />
         </div>
-        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">{children}</div>
+        <div key={pageKey} className="flex-1 flex flex-col min-w-0 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import Optional, List, Dict, Any
 from beanie import PydanticObjectId
 from beanie.operators import In
@@ -8,15 +8,21 @@ from app.models.enrollment import Enrollment
 from app.models.user import User
 from app.models.assignment import Assignment, Submission
 from app.agents.classroom_analysis_agent import generate_classroom_analysis
+from app.api.access import course_role, current_user
 
 router = APIRouter()
 
 @router.get("/{course_id}/analysis")
-async def get_course_analysis(course_id: str, user_id: str, role: str):
+async def get_course_analysis(course_id: str, user: User = Depends(current_user)):
     try:
         course = await Course.get(PydanticObjectId(course_id))
         if not course:
             raise HTTPException(status_code=404, detail="Course not found")
+        # The class view is for the teacher; students only ever get their own report.
+        role = await course_role(course, user)
+        if role == "none":
+            raise HTTPException(status_code=403, detail="You are not a member of this class.")
+        user_id = str(user.id)
 
         if role == "teacher":
             # --- TEACHER VIEW (Class-wide) ---
@@ -127,6 +133,8 @@ async def get_course_analysis(course_id: str, user_id: str, role: str):
                 "ai_report": report
             }
 
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         print(traceback.format_exc())

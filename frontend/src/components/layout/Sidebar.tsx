@@ -22,13 +22,14 @@ import {
   Sparkles
 } from "lucide-react";
 import { clearAuthUser } from "@/lib/auth";
+import { useCourseRole } from "@/lib/useCourseRole";
 
 export default function Sidebar({
   role,
   mobileOpen = false,
   onClose,
 }: {
-  role: "student" | "teacher" | "user";
+  role: "student" | "teacher" | "user" | "admin";
   mobileOpen?: boolean;
   onClose?: () => void;
 }) {
@@ -39,6 +40,8 @@ export default function Sidebar({
   const courseMatch = pathname.match(/\/dashboard\/courses\/([^\/]+)/);
   const isCourseContext = !!courseMatch;
   const currCourseId = courseMatch ? courseMatch[1] : null;
+  const { isTeacher: teachesCourse, role: courseRole } = useCourseRole(currCourseId);
+  const teacherAccount = role === "teacher" || role === "admin";
 
   // On phones the sidebar is a drawer: close it after navigating.
   useEffect(() => {
@@ -87,8 +90,9 @@ export default function Sidebar({
       icon: BookOpen,
     },
     {
-      name: "Dashboard",
+      name: "Class standings",
       href: `/dashboard/courses/${currCourseId}/progress`,
+      isTeacherOnly: true,
       icon: BarChart,
     },
     {
@@ -110,7 +114,7 @@ export default function Sidebar({
   ];
 
   const filteredCourseNavItems = courseNavItems.filter(item => {
-    if (item.isTeacherOnly) return role === 'teacher';
+    if (item.isTeacherOnly) return teachesCourse;
     return true;
   });
 
@@ -138,6 +142,9 @@ export default function Sidebar({
     >
       <Link href="/dashboard" className="px-3 mb-8 block">
         <span className="text-[15px] font-semibold tracking-tight text-zinc-900">CleverClassroom</span>
+        {(role === "teacher" || role === "student" || role === "admin") && (
+          <span className="mt-1 block text-xs text-zinc-400">{teacherAccount ? "Teacher account" : "Student account"}</span>
+        )}
       </Link>
 
       <div className="flex flex-col justify-between flex-1">
@@ -146,6 +153,11 @@ export default function Sidebar({
             <Link href="/dashboard" className="flex items-center gap-2 px-3 py-2 mb-3 text-sm text-zinc-500 hover:text-zinc-900">
               <ArrowLeft className="w-4 h-4" /> All classes
             </Link>
+          )}
+          {isCourseContext && courseRole !== "none" && (
+            <p className="px-3 pb-2 text-xs text-zinc-400">
+              {teachesCourse ? "You teach this class" : "You're a student here"}
+            </p>
           )}
 
           {activeItems.map((item) => {
@@ -162,12 +174,16 @@ export default function Sidebar({
           {!isCourseContext && (
             <div className="pt-6 space-y-0.5">
               <p className="px-3 pb-1 text-xs text-zinc-400">Classrooms</p>
-              <Link href="/dashboard?join=true" className={linkClass(false)}>
-                <KeyRound className="w-4 h-4" strokeWidth={1.75} /> Join a class
-              </Link>
-              <Link href="/dashboard?create=true" className={linkClass(false)}>
-                <PlusCircle className="w-4 h-4" strokeWidth={1.75} /> Create a class
-              </Link>
+              {role === "student" && (
+                <Link href="/dashboard?join=true" className={linkClass(false)}>
+                  <KeyRound className="w-4 h-4" strokeWidth={1.75} /> Join a class
+                </Link>
+              )}
+              {teacherAccount && (
+                <Link href="/dashboard?create=true" className={linkClass(false)}>
+                  <PlusCircle className="w-4 h-4" strokeWidth={1.75} /> Create a class
+                </Link>
+              )}
             </div>
           )}
         </nav>

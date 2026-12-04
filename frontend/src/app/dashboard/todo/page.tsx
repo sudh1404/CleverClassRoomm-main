@@ -15,9 +15,9 @@ import {
   Calendar,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { getAuthUser, isTeacherAccount } from "@/lib/auth";
 import Link from "next/link";
 
-const STORAGE_KEY = "asc_student_id";
 
 interface Assignment {
   _id: string;
@@ -42,13 +42,17 @@ export default function GlobalTodo() {
   >({});
 
   useEffect(() => {
-    const sid = window.localStorage.getItem(STORAGE_KEY) || "";
+    const auth = getAuthUser();
+    const sid = auth?.id || "";
     setStudentId(sid);
-    if (sid) {
+    if (isTeacherAccount(auth)) {
+      setLoading(false);
+      setStatus("This list is for students. To grade work, open a class and go to Evaluator.");
+    } else if (sid) {
       loadGlobalTodo(sid);
     } else {
       setLoading(false);
-      setStatus("Student session missing. Please log in.");
+      setStatus("Please sign in again.");
     }
   }, []);
 

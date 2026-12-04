@@ -26,10 +26,10 @@ import {
   ChevronRight,
   Trash2
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, fileUrl, apiError } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
+import { useCourseRole } from "@/lib/useCourseRole";
 
-const STORAGE_KEY = "asc_student_id";
 
 interface Submission {
   _id: string;
@@ -65,7 +65,7 @@ export default function StudentAssignments() {
   const [activeTab, setActiveTab] = useState<TabType>("pending");
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
-  const [isTeacher, setIsTeacher] = useState(false);
+  const { isTeacher } = useCourseRole(courseId);
 
   // Submission state
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -94,35 +94,11 @@ export default function StudentAssignments() {
 
   useEffect(() => {
     setStatus("");
-    let sid = window.localStorage.getItem(STORAGE_KEY) || "";
     const auth = getAuthUser();
-    
-    // Simplified recovery: Any logged-in user on this page is treated as the active student session.
-    if ((!sid || sid === "undefined" || sid === "null") && auth) {
-      sid = auth.id;
-      window.localStorage.setItem(STORAGE_KEY, sid);
-    }
+    const sid = auth?.id || "";
     
     setStudentId(sid);
     
-    if (auth) {
-       const checkRole = async () => {
-         try {
-           const res = await api.get(`/courses/${courseId}`).catch(() => null);
-           const courseData = res?.data;
-           if (courseData) {
-             if (courseData.teacher_id === auth.id || auth.role === "teacher") {
-               setIsTeacher(true);
-             }
-           } else if (auth.role === "teacher") {
-             setIsTeacher(true);
-           }
-         } catch (e) {
-           console.error("Assignments checkRole error:", e);
-         }
-       };
-       checkRole();
-    }
 
     if (courseId) {
       loadAssignments(courseId);
@@ -132,11 +108,7 @@ export default function StudentAssignments() {
   const loadAssignments = async (cid: string) => {
     setLoading(true);
     try {
-      let sid = window.localStorage.getItem(STORAGE_KEY) || "";
-      if (!sid || sid === "undefined" || sid === "null") {
-        const auth = getAuthUser();
-        if (auth) sid = auth.id;
-      }
+      const sid = getAuthUser()?.id || "";
       const assgRes = await api.get(`/assignments/${cid}`);
       const assgs = assgRes.data || [];
 
@@ -872,7 +844,7 @@ export default function StudentAssignments() {
                                       <div className="mt-4 pt-4 border-t border-gray-100">
                                         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Submitted File</p>
                                         <a 
-                                          href={result.file_url.replace(':8000/', ':8001/')} 
+                                          href={fileUrl(result.file_url)} 
                                           target="_blank" 
                                           className="flex items-center gap-3 p-3 bg-white border border-gray-100 rounded-xl hover:border-blue-200 hover:bg-blue-50/50 transition-all group"
                                         >
@@ -940,7 +912,7 @@ export default function StudentAssignments() {
                                 <span className="text-sm font-bold uppercase tracking-tight">{selectedSub.file_name || "Attachment"}</span>
                             </div>
                             <a 
-                                href={selectedSub.submission_file_url.replace(':8000/', ':8001/')}
+                                href={fileUrl(selectedSub.submission_file_url)}
                                 target="_blank"
                                 className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-black hover:bg-blue-700 transition-all shadow-sm"
                             >

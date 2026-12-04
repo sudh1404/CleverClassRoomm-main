@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, BackgroundTasks, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request, UploadFile, File, Form
 from app.storage import persist
 from pydantic import BaseModel
 from typing import List, Optional
@@ -13,6 +13,15 @@ from beanie import PydanticObjectId
 from app.agents.code_understanding import analyze_code_semantics
 from app.agents.analytics import update_knowledge_profile
 import asyncio
+from app.api.access import (
+    public_base_url,
+    course_role,
+    current_user,
+    get_course_or_404,
+    link_id,
+    require_course_member,
+    require_course_teacher,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = BACKEND_DIR / "uploads"
@@ -62,13 +71,23 @@ class AssignmentCreate(BaseModel):
     test_cases: Optional[List[dict]] = None
 
 class CodeSubmission(BaseModel):
-    student_id: PydanticObjectId
+    student_id: Optional[PydanticObjectId] = None  # ignored: the signed-in student submits
     code: str
 
 
 
+async def _require_student(assignment: Assignment, user: User) -> None:
+    course = await get_course_or_404(link_id(assignment.course))
+    role = await course_role(course, user)
+    if role == "teacher":
+        raise HTTPException(status_code=400, detail="Teachers can't submit to their own assignments.")
+    if role != "student":
+        raise HTTPException(status_code=403, detail="You are not a member of this class.")
+
+
 @router.post("")
-async def create_assignment(data: AssignmentCreate):
+async def create_assignment(data: AssignmentCreate, user: User = Depends(current_user)):
+    await require_course_teacher(data.course_id, user)
     if data.type == AssignmentType.CODING.value and not data.test_cases:
         raise HTTPException(
             status_code=400,
@@ -91,12 +110,17 @@ async def create_assignment(data: AssignmentCreate):
     return assignment
 
 @router.get("/{course_id}")
-async def list_assignments(course_id: PydanticObjectId):
+async def list_assignments(course_id: PydanticObjectId, user: User = Depends(current_user)):
+    await require_course_member(course_id, user)
     assignments = await Assignment.find(Assignment.course.id == course_id).to_list()
     return assignments
 
 @router.get("/{assignment_id}/submissions")
-async def list_submissions(assignment_id: PydanticObjectId):
+async def list_submissions(assignment_id: PydanticObjectId, user: User = Depends(current_user)):
+    assignment = await Assignment.get(assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    await require_course_teacher(link_id(assignment.course), user)
     submissions = await Submission.find(Submission.assignment.id == assignment_id, fetch_links=True).to_list()
 
     # Return plain JSON-safe objects so linked references never break serialization.
@@ -116,10 +140,12 @@ async def list_submissions(assignment_id: PydanticObjectId):
     return results
 
 @router.post("/{assignment_id}/submit-code")
-async def submit_code(assignment_id: PydanticObjectId, submission_data: CodeSubmission):
+async def submit_code(assignment_id: PydanticObjectId, submission_data: CodeSubmission, user: User = Depends(current_user)):
     assignment = await Assignment.get(assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    await _require_student(assignment, user)
+    submission_data.student_id = user.id
     
     # SINGLE SUBMISSION CHECK
     existing = await Submission.find_one(
@@ -141,7 +167,7 @@ async def submit_code(assignment_id: PydanticObjectId, submission_data: CodeSubm
 
 
 class TheorySubmission(BaseModel):
-    student_id: PydanticObjectId
+    student_id: Optional[PydanticObjectId] = None  # ignored: the signed-in student submits
     text: str
 
 
@@ -152,13 +178,17 @@ class TheorySubmission(BaseModel):
 @router.post("/{assignment_id}/submit-file")
 async def submit_file(
     assignment_id: PydanticObjectId,
-    student_id: PydanticObjectId = Form(...),
+    request: Request,
+    student_id: Optional[str] = Form(None),  # ignored: the signed-in student submits
     text_answer: Optional[str] = Form(None),
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    user: User = Depends(current_user),
 ):
     assignment = await Assignment.get(assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    await _require_student(assignment, user)
+    student_id = user.id
         
     # SINGLE SUBMISSION CHECK
     existing = await Submission.find_one(
@@ -179,7 +209,7 @@ async def submit_file(
         shutil.copyfileobj(file.file, buffer)
 
     await persist(upload_path)  # keep a copy in MongoDB (free hosts wipe their disks)
-    file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
+    file_url = f"{public_base_url(request, PUBLIC_API_BASE_URL)}/uploads/{unique_filename}"
     
     submission = Submission(
         assignment=assignment_id,
@@ -198,10 +228,12 @@ async def submit_file(
 
 
 @router.post("/{assignment_id}/submit-theory")
-async def submit_theory(assignment_id: PydanticObjectId, submission_data: TheorySubmission):
+async def submit_theory(assignment_id: PydanticObjectId, submission_data: TheorySubmission, user: User = Depends(current_user)):
     assignment = await Assignment.get(assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    await _require_student(assignment, user)
+    submission_data.student_id = user.id
         
     if assignment.type == AssignmentType.CODING:
         raise HTTPException(status_code=400, detail="Use submit-code for coding assignments")
@@ -226,17 +258,20 @@ async def submit_theory(assignment_id: PydanticObjectId, submission_data: Theory
 
 
 @router.get("/student/{student_id}")
-async def list_student_submissions(student_id: PydanticObjectId):
+async def list_student_submissions(student_id: PydanticObjectId, user: User = Depends(current_user)):
+    if str(student_id) != str(user.id):
+        raise HTTPException(status_code=403, detail="You can only see your own submissions.")
     # Beanie Link filtering: match by the linked document's ID
     submissions = await Submission.find(Submission.student.id == student_id).to_list()
 
     return [_serialize_submission(s) for s in submissions]
 
 @router.delete("/{assignment_id}")
-async def delete_assignment(assignment_id: PydanticObjectId):
+async def delete_assignment(assignment_id: PydanticObjectId, user: User = Depends(current_user)):
     assignment = await Assignment.get(assignment_id)
     if not assignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    await require_course_teacher(link_id(assignment.course), user)
         
     # Delete associated constant submissions
     await Submission.find(Submission.assignment.id == assignment_id).delete()

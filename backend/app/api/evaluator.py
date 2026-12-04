@@ -1,5 +1,5 @@
 import os
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import List, Optional
 from beanie import PydanticObjectId
 from app.models.assignment import Assignment, Submission, SubmissionStatus
@@ -9,12 +9,22 @@ from app.models.user import User
 from app.utils.file_utils import extract_text_from_file
 from app.storage import ensure_local
 from pathlib import Path
+from app.api.access import current_user, link_id, require_course_teacher
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = BACKEND_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 router = APIRouter()
+
+
+async def _teacher_assignment(assignment_id: PydanticObjectId, user: User) -> Assignment:
+    """The assignment, if the signed-in user teaches its class."""
+    assignment = await Assignment.get(assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    await require_course_teacher(link_id(assignment.course), user)
+    return assignment
 
 async def _get_submission_file_text(submission: Submission) -> str:
     if not submission.submission_file_url:
@@ -28,10 +38,8 @@ async def _get_submission_file_text(submission: Submission) -> str:
     return ""
 
 @router.post("/{assignment_id}/{submission_id}/evaluate")
-async def evaluate_single_submission(assignment_id: PydanticObjectId, submission_id: PydanticObjectId):
-    assignment = await Assignment.get(assignment_id)
-    if not assignment:
-        raise HTTPException(status_code=404, detail="Assignment not found")
+async def evaluate_single_submission(assignment_id: PydanticObjectId, submission_id: PydanticObjectId, user: User = Depends(current_user)):
+    assignment = await _teacher_assignment(assignment_id, user)
         
     submission = await Submission.get(submission_id)
     if not submission:
@@ -48,10 +56,8 @@ async def evaluate_single_submission(assignment_id: PydanticObjectId, submission
     return {"message": "Submission evaluated", "score": submission.score, "feedback": submission.feedback}
 
 @router.post("/{assignment_id}/evaluate-all")
-async def evaluate_all_submissions(assignment_id: PydanticObjectId):
-    assignment = await Assignment.get(assignment_id)
-    if not assignment:
-        raise HTTPException(status_code=404, detail="Assignment not found")
+async def evaluate_all_submissions(assignment_id: PydanticObjectId, user: User = Depends(current_user)):
+    assignment = await _teacher_assignment(assignment_id, user)
         
     # v2.1: We removed the PENDING filter so teachers can re-grade everyone if needed
     submissions = await Submission.find(
@@ -71,7 +77,8 @@ async def evaluate_all_submissions(assignment_id: PydanticObjectId):
     return {"message": f"Evaluated {count} submissions"}
 
 @router.post("/{assignment_id}/{submission_id}/send")
-async def send_single_result(assignment_id: PydanticObjectId, submission_id: PydanticObjectId):
+async def send_single_result(assignment_id: PydanticObjectId, submission_id: PydanticObjectId, user: User = Depends(current_user)):
+    await _teacher_assignment(assignment_id, user)
     submission = await Submission.get(submission_id)
     if not submission or submission.assignment.id != assignment_id:
         raise HTTPException(status_code=404, detail="Submission not found")
@@ -85,7 +92,8 @@ async def send_single_result(assignment_id: PydanticObjectId, submission_id: Pyd
     return {"message": "Result sent to student"}
 
 @router.post("/{assignment_id}/send-all")
-async def send_all_results(assignment_id: PydanticObjectId):
+async def send_all_results(assignment_id: PydanticObjectId, user: User = Depends(current_user)):
+    await _teacher_assignment(assignment_id, user)
     # Update all EVALUATED submissions to SENT
     await Submission.find(
         Submission.assignment.id == assignment_id,
@@ -95,10 +103,8 @@ async def send_all_results(assignment_id: PydanticObjectId):
     return {"message": "All evaluated results sent to students"}
 
 @router.get("/dashboard/course/{course_id}")
-async def get_course_leaderboard(course_id: PydanticObjectId):
-    course = await Course.get(course_id)
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
+async def get_course_leaderboard(course_id: PydanticObjectId, user: User = Depends(current_user)):
+    course = await require_course_teacher(course_id, user)
         
     assignments = await Assignment.find(Assignment.course.id == course_id).to_list()
     assignment_ids = [a.id for a in assignments]

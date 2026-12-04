@@ -3,7 +3,8 @@
 import React, { useEffect, useState, useCallback } from "react";
 import TopNav from "@/components/layout/TopNav";
 import { api } from "@/lib/api";
-import { getAuthUser } from "@/lib/auth";
+import { getAuthUser, isTeacherAccount } from "@/lib/auth";
+import { apiError } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +16,7 @@ import {
   Users,
   X,
   Loader2,
+  Plus,
 } from "lucide-react";
 
 interface Course {
@@ -29,6 +31,8 @@ export default function UnifiedDashboard() {
   const searchParams = useSearchParams();
 
   const [userId, setUserId] = useState("");
+  const [isTeacher, setIsTeacher] = useState(false);
+  const [roleKnown, setRoleKnown] = useState(false);
   const [loading, setLoading] = useState(true);
   const [createdCourses, setCreatedCourses] = useState<Course[]>([]);
   const [joinedCourses, setJoinedCourses] = useState<Course[]>([]);
@@ -52,12 +56,13 @@ export default function UnifiedDashboard() {
 
   // Listen to query params for opening modals (from Sidebar)
   useEffect(() => {
+    const teacher = isTeacherAccount(getAuthUser());
     if (searchParams.get("create") === "true") {
-      setShowCreateModal(true);
+      if (teacher) setShowCreateModal(true);
       router.replace("/dashboard");
     }
     if (searchParams.get("join") === "true") {
-      setShowJoinModal(true);
+      if (!teacher) setShowJoinModal(true);
       router.replace("/dashboard");
     }
   }, [searchParams, router]);
@@ -82,6 +87,8 @@ export default function UnifiedDashboard() {
     const auth = getAuthUser();
     const uid = auth?.id || "";
     setUserId(uid);
+    setIsTeacher(isTeacherAccount(auth));
+    setRoleKnown(auth?.role === "teacher" || auth?.role === "student" || auth?.role === "admin");
     if (uid) loadData(uid);
     else setLoading(false);
   }, [loadData]);
@@ -102,9 +109,7 @@ export default function UnifiedDashboard() {
       setShowCreateModal(false);
       await loadData(userId);
     } catch (err: any) {
-      setCreateError(
-        err?.response?.data?.detail || "Failed to create classroom."
-      );
+      setCreateError(apiError(err, "Failed to create classroom."));
     } finally {
       setCreating(false);
     }
@@ -126,9 +131,7 @@ export default function UnifiedDashboard() {
       await loadData(userId);
       setTimeout(() => setShowJoinModal(false), 2000); // Close after showing success
     } catch (err: any) {
-      setJoinError(
-        err?.response?.data?.detail || "Failed to join. Check the code."
-      );
+      setJoinError(apiError(err, "Failed to join. Check the code."));
     } finally {
       setJoining(false);
     }
@@ -153,7 +156,30 @@ export default function UnifiedDashboard() {
     <div className="flex flex-col h-full overflow-y-auto w-full">
       <TopNav title="" />
 
-      <main className="flex-1 p-8">
+      <main className="flex-1 p-4 sm:p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+              Your classes
+            </h1>
+            <p className="text-sm text-zinc-500 mt-1">
+              {isTeacher
+                ? "Create a class, share its code with students, then post notes, quizzes and assignments."
+                : "Join a class with the code your teacher gives you."}
+            </p>
+          </div>
+          {roleKnown && (
+            <button
+              type="button"
+              onClick={() => (isTeacher ? setShowCreateModal(true) : setShowJoinModal(true))}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+            >
+              {isTeacher ? <Plus className="w-4 h-4" /> : <KeyRound className="w-4 h-4" />}
+              {isTeacher ? "Create a class" : "Join a class"}
+            </button>
+          )}
+        </div>
+
         {loading && (
           <div className="text-sm text-gray-500 mb-8 flex items-center gap-2 bg-gray-50 p-4 rounded-xl w-fit">
             <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
@@ -161,14 +187,15 @@ export default function UnifiedDashboard() {
           </div>
         )}
 
-        {/* My Created Classrooms */}
+        {/* Classes this teacher created */}
+        {(isTeacher || createdCourses.length > 0) && (
         <section className="mb-10">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2.5 bg-blue-100 rounded-xl">
               <BookOpen className="w-5 h-5 text-blue-600" />
             </div>
             <h2 className="text-xl font-bold text-gray-900 tracking-tight">
-              My Classrooms
+              Classes you teach
             </h2>
             <span className="text-sm font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
               {createdCourses.length}
@@ -179,7 +206,7 @@ export default function UnifiedDashboard() {
             <div className="p-10 rounded-2xl border-2 border-dashed border-gray-200 text-center text-gray-500 bg-gray-50/50">
               <p className="font-semibold text-lg text-gray-600">No classrooms created yet</p>
               <p className="text-sm mt-2 max-w-sm mx-auto">
-                Use the "Create Classroom" button in the sidebar to create your first class and invite students.
+                Create your first class, then share its code so students can join.
               </p>
             </div>
           ) : (
@@ -245,15 +272,17 @@ export default function UnifiedDashboard() {
             </div>
           )}
         </section>
+        )}
 
-        {/* Joined Classrooms */}
+        {/* Classes this student joined */}
+        {(!isTeacher || joinedCourses.length > 0) && (
         <section className="mb-10">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2.5 bg-emerald-100 rounded-xl">
               <Users className="w-5 h-5 text-emerald-600" />
             </div>
             <h2 className="text-xl font-bold text-gray-900 tracking-tight">
-              Enrolled Classrooms
+              {isTeacher ? "Classes you joined" : "Classes you're in"}
             </h2>
             <span className="text-sm font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
               {joinedCourses.length}
@@ -266,7 +295,7 @@ export default function UnifiedDashboard() {
                 You haven&apos;t joined any classes yet
               </p>
               <p className="text-sm mt-2 max-w-sm mx-auto">
-                Use the "Join Classroom" button in the sidebar and enter your teacher's code to enroll.
+                Tap "Join a class" and enter the code your teacher shared.
               </p>
             </div>
           ) : (
@@ -307,6 +336,7 @@ export default function UnifiedDashboard() {
             </div>
           )}
         </section>
+        )}
       </main>
 
       {/* Join Classroom Modal */}

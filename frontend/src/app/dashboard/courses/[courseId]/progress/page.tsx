@@ -13,7 +13,8 @@ import {
   TrendingUp,
   Target
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, apiError } from "@/lib/api";
+import { useCourseRole } from "@/lib/useCourseRole";
 import { useParams } from "next/navigation";
 
 interface AssignmentInfo {
@@ -37,23 +38,16 @@ export default function CourseDashboard() {
   const courseId = params.courseId as string;
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [courseName, setCourseName] = useState("Classroom");
+  const [error, setError] = useState("");
+  const { course, isTeacher, loading: roleLoading } = useCourseRole(courseId);
+  const courseName = course?.title || "Classroom";
 
   useEffect(() => {
-    if (courseId) {
-      loadDashboard();
-      loadCourseInfo();
-    }
-  }, [courseId]);
-
-  const loadCourseInfo = async () => {
-    try {
-      const res = await api.get(`/courses/${courseId}`);
-      if (res.data?.title) setCourseName(res.data.title);
-    } catch (e) {
-      console.error(e);
-    }
-  }
+    if (!courseId || roleLoading) return;
+    if (isTeacher) loadDashboard();
+    else setLoading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courseId, isTeacher, roleLoading]);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -61,7 +55,7 @@ export default function CourseDashboard() {
       const res = await api.get(`/evaluator/dashboard/course/${courseId}`);
       setData(res.data);
     } catch (e) {
-      console.error("Dashboard load error:", e);
+      setError(apiError(e, "Couldn't load class standings."));
     } finally {
       setLoading(false);
     }
@@ -72,6 +66,18 @@ export default function CourseDashboard() {
       <div className="flex flex-col h-full bg-gray-50 border-t border-gray-100 items-center justify-center">
         <Loader2 className="w-10 h-10 text-indigo-600 animate-spin mb-4" />
         <p className="text-gray-500 font-bold uppercase tracking-widest text-xs">Assembling Leaderboard...</p>
+      </div>
+    );
+  }
+
+  if (!isTeacher || error) {
+    return (
+      <div className="flex flex-col h-full bg-gray-50 border-t border-gray-100">
+        <TopNav title="Class standings" />
+        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <p className="font-semibold text-gray-800">{error || "Only the teacher can see class standings"}</p>
+          {!error && <p className="mt-1 text-sm text-gray-500 max-w-sm">Your own scores are on the Assignments and Quizzes pages, and in Insights.</p>}
+        </div>
       </div>
     );
   }

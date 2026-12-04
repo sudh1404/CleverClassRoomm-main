@@ -33,12 +33,7 @@ export default function ClassroomAnalysis() {
   const fetchAnalysis = async (authUser: any) => {
     try {
       setLoading(true);
-      const res = await api.get(`/analysis/${courseId}/analysis`, {
-          params: {
-              user_id: authUser.id,
-              role: authUser.role
-          }
-      });
+      const res = await api.get(`/analysis/${courseId}/analysis`);
       setData(res.data);
     } catch (error) {
       console.error("Error fetching analysis:", error);

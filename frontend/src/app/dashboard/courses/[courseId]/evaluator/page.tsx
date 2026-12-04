@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
+import { useCourseRole } from "@/lib/useCourseRole";
 import { 
   ClipboardCheck, 
   Users, 
@@ -47,7 +48,7 @@ interface Assignment {
 export default function Evaluator() {
   const params = useParams();
   const courseId = params.courseId as string;
-  const [isTeacher, setIsTeacher] = useState(false);
+  const { isTeacher, loading: roleLoading } = useCourseRole(courseId);
   const [loading, setLoading] = useState(true);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -58,24 +59,16 @@ export default function Evaluator() {
 
   useEffect(() => {
     const auth = getAuthUser();
-    if (!auth) return;
+    if (!auth || roleLoading) return;
+    if (!isTeacher) {
+      setLoading(false);
+      return;
+    }
 
     const loadData = async () => {
       setLoading(true);
       try {
-        const [courseRes, assignmentsRes] = await Promise.all([
-          api.get(`/courses/${courseId}`).catch(() => null),
-          api.get(`/assignments/${courseId}`).catch(() => ({ data: [] }))
-        ]);
-        
-        const courseData = courseRes?.data;
-        if (courseData) {
-          if (courseData.teacher_id === auth.id || auth.role === "teacher") {
-            setIsTeacher(true);
-          }
-        } else if (auth.role === "teacher") {
-          setIsTeacher(true);
-        }
+        const assignmentsRes = await api.get(`/assignments/${courseId}`).catch(() => ({ data: [] }));
 
         const rawAssignments = assignmentsRes.data || [];
         // Fetch submissions for each assignment
@@ -94,7 +87,7 @@ export default function Evaluator() {
       }
     };
     loadData();
-  }, [courseId]);
+  }, [courseId, isTeacher, roleLoading]);
 
   if (loading) {
      return (
@@ -112,7 +105,7 @@ export default function Evaluator() {
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-gray-50 border-t border-gray-100">
       <TopNav title="AI Evaluator" />
-      <main className="flex-1 p-6 lg:p-8 max-w-6xl mx-auto w-full">
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
         {/* Status Messages */}
         <AnimatePresence>
             {loading && (
@@ -399,8 +392,8 @@ export default function Evaluator() {
                     <AlertCircle className="w-6 h-6 text-amber-600" />
                 </div>
                 <div>
-                  <p className="text-base font-bold text-amber-900">Instructor Access Required</p>
-                  <p className="text-sm font-medium opacity-80">This module is primarily for instructors to evaluate class submissions. You can view your personal feedback in the Dashboard tab.</p>
+                  <p className="text-base font-bold text-amber-900">Only the teacher can open the evaluator</p>
+                  <p className="text-sm font-medium opacity-80">Your scores and feedback appear on the Assignments page once your teacher sends them.</p>
                 </div>
             </div>
         )}

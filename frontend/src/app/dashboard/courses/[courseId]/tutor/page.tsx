@@ -230,7 +230,7 @@ export default function CourseTutor() {
                     <span className="flex-1 truncate">{s.title}</span>
                     <button
                       onClick={(e) => deleteSession(e, s.id)}
-                      className="opacity-0 group-hover:opacity-100 text-zinc-400 hover:text-red-600"
+                      className="md:opacity-0 md:group-hover:opacity-100 text-zinc-400 hover:text-red-600"
                       title="Delete chat"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

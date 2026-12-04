@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { api } from "@/lib/api";
+import { GraduationCap, School } from "lucide-react";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function SignupPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"student" | "teacher">("student");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -28,6 +30,7 @@ export default function SignupPage() {
         name,
         email,
         password,
+        role,
       });
 
       setSuccess("Account created successfully. Redirecting to login...");
@@ -64,6 +67,34 @@ export default function SignupPage() {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
           <form className="space-y-6" onSubmit={onSubmit}>
+            <fieldset>
+              <legend className="block text-sm font-medium text-black mb-2">I am joining as</legend>
+              <div className="grid grid-cols-2 gap-3" role="radiogroup">
+                {([
+                  { value: "student", label: "Student", hint: "Join classes with a code, take quizzes, submit work", Icon: GraduationCap },
+                  { value: "teacher", label: "Teacher", hint: "Create classes, post notes, set quizzes and grade", Icon: School },
+                ] as const).map(({ value, label, hint, Icon }) => {
+                  const active = role === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setRole(value)}
+                      className={`text-left rounded-lg border p-3 transition-colors ${
+                        active ? "border-zinc-900 ring-1 ring-zinc-900 bg-zinc-50" : "border-zinc-200 hover:border-zinc-300"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
+                      <span className="mt-2 block text-sm font-medium text-zinc-900">{label}</span>
+                      <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
             <div>
               <label
                 htmlFor="name"
@@ -142,7 +173,7 @@ export default function SignupPage() {
                 disabled={loading}
                 className="flex w-full justify-center rounded-md border border-transparent bg-blue-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
               >
-                {loading ? "Creating account..." : "Create account"}
+                {loading ? "Creating account..." : `Create ${role} account`}
               </button>
             </div>
           </form>

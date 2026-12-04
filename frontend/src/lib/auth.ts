@@ -45,3 +45,18 @@ export function hasRole(
   if (requiredRole === "teacher") return role === "teacher" || role === "admin";
   return role === "student";
 }
+
+/** Teacher accounts create classes; student accounts join them. Accounts made before this
+ *  choice existed have role "user" and pick once. */
+export function isTeacherAccount(user: AuthUser | null): boolean {
+  return !!user && (user.role === "teacher" || user.role === "admin");
+}
+
+export function needsRoleChoice(user: AuthUser | null): boolean {
+  return !!user && user.role !== "teacher" && user.role !== "student" && user.role !== "admin";
+}
+
+export function updateAuthRole(role: "teacher" | "student"): void {
+  const user = getAuthUser();
+  if (user) saveAuthUser({ ...user, role });
+}

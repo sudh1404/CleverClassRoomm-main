@@ -1,5 +1,5 @@
 import asyncio
-from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, UploadFile, File, Form
 import shutil
 import uuid
 import os
@@ -13,6 +13,16 @@ from beanie import PydanticObjectId
 from app.utils.file_types import UnsupportedFile
 from app.utils.ocr import convert_file
 from app.storage import persist
+from app.api.access import (
+    course_role,
+    course_teacher_id,
+    current_user,
+    is_teacher_account,
+    optional_user,
+    public_base_url,
+    require_course_teacher,
+    role_value,
+)
 from app.rag.store import (
     DocChunk,
     delete_course_chunks,
@@ -30,7 +40,7 @@ PUBLIC_API_BASE_URL = os.getenv("PUBLIC_API_BASE_URL", "http://127.0.0.1:8000")
 class CourseCreate(BaseModel):
     title: str
     description: str
-    teacher_id: PydanticObjectId
+    teacher_id: Optional[PydanticObjectId] = None  # ignored: the signed-in user is the teacher
 
 class TopicCreate(BaseModel):
     title: str
@@ -39,11 +49,11 @@ class TopicCreate(BaseModel):
 
 
 class JoinCourseRequest(BaseModel):
-    student_id: PydanticObjectId
+    student_id: Optional[PydanticObjectId] = None
 
 
 class JoinByCodeRequest(BaseModel):
-    user_id: PydanticObjectId
+    user_id: Optional[PydanticObjectId] = None
     join_code: str
 
 
@@ -75,9 +85,10 @@ def _serialize_course(course: Course) -> dict:
 
 
 @router.post("")
-async def create_course(course_data: CourseCreate):
-    creator = await _get_user(course_data.teacher_id)
-    
+async def create_course(course_data: CourseCreate, creator: User = Depends(current_user)):
+    if not is_teacher_account(creator):
+        raise HTTPException(status_code=403, detail="Only teacher accounts can create classes. Ask your teacher for a class code instead.")
+
     course = Course(
         title=course_data.title,
         description=course_data.description,
@@ -123,19 +134,21 @@ async def get_student_courses(student_id: PydanticObjectId):
 
 
 @router.get("/{course_id}")
-async def get_course(course_id: PydanticObjectId):
+async def get_course(course_id: PydanticObjectId, user: Optional[User] = Depends(optional_user)):
     course = await Course.get(course_id)
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
-    return _serialize_course(course)
+    data = _serialize_course(course)
+    data["my_role"] = await course_role(course, user)  # "teacher", "student" or "none"
+    if data["my_role"] != "teacher":
+        data.pop("join_code", None)  # only the teacher hands out the code
+    return data
 
 
 @router.post("/{course_id}/topics")
-async def add_topic(course_id: PydanticObjectId, topic_data: TopicCreate):
-    course = await Course.get(course_id)
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
-    
+async def add_topic(course_id: PydanticObjectId, topic_data: TopicCreate, user: User = Depends(current_user)):
+    await require_course_teacher(course_id, user)
+
     topic = Topic(
         title=topic_data.title,
         description=topic_data.description,
@@ -146,7 +159,8 @@ async def add_topic(course_id: PydanticObjectId, topic_data: TopicCreate):
     return topic
 
 @router.post("/{course_id}/topics/{topic_id}/materials")
-async def add_material(course_id: PydanticObjectId, topic_id: PydanticObjectId, material: Material):
+async def add_material(course_id: PydanticObjectId, topic_id: PydanticObjectId, material: Material, user: User = Depends(current_user)):
+    await require_course_teacher(course_id, user)
     topic = await Topic.get(topic_id)
     if not topic or topic.course_id != str(course_id):
         raise HTTPException(status_code=404, detail="Topic not found or course mismatch")
@@ -164,15 +178,18 @@ async def upload_material(
     course_id: str,
     topic_id: PydanticObjectId,
     background_tasks: BackgroundTasks,
+    request: Request,
     topic_title: str = Form(...),
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    user: User = Depends(current_user),
 ):
+    await require_course_teacher(course_id, user)
     topic = await Topic.get(topic_id)
     if not topic:
         raise HTTPException(status_code=404, detail="Topic not found")
 
     # Save file
-    file_ext = os.path.splitext(file.filename)[1]
+    file_ext = os.path.splitext(file.filename or "")[1]
     unique_filename = f"{uuid.uuid4()}{file_ext}"
     upload_path = UPLOAD_DIR / unique_filename
     
@@ -188,7 +205,7 @@ async def upload_material(
         raise HTTPException(status_code=400, detail=str(e))
     unique_filename = upload_path.name
     await persist(upload_path)  # keep a copy in MongoDB (free hosts wipe their disks)
-    file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
+    file_url = f"{public_base_url(request, PUBLIC_API_BASE_URL)}/uploads/{unique_filename}"
     
     if not hasattr(topic, 'materials') or topic.materials is None:
         topic.materials = []
@@ -207,9 +224,13 @@ async def upload_material(
 async def upload_material_by_topic(
     course_id: str,
     background_tasks: BackgroundTasks,
-    topic_name: str = Form(...),
-    file: UploadFile = File(...)
+    request: Request,
+    topic_name: str = Form("General"),
+    file: UploadFile = File(...),
+    user: User = Depends(current_user),
 ):
+    await require_course_teacher(course_id, user)
+    topic_name = (topic_name or "").strip() or "General"
     # Find or create the topic
     topic = await Topic.find_one(Topic.course_id == course_id, Topic.title == topic_name)
     if not topic:
@@ -225,7 +246,7 @@ async def upload_material_by_topic(
         topic.materials = []
 
     # Save file
-    file_ext = os.path.splitext(file.filename)[1]
+    file_ext = os.path.splitext(file.filename or "")[1]
     unique_filename = f"{uuid.uuid4()}{file_ext}"
     upload_path = UPLOAD_DIR / unique_filename
     
@@ -241,9 +262,9 @@ async def upload_material_by_topic(
         raise HTTPException(status_code=400, detail=str(e))
     unique_filename = upload_path.name
     await persist(upload_path)  # keep a copy in MongoDB (free hosts wipe their disks)
-    file_url = f"{PUBLIC_API_BASE_URL}/uploads/{unique_filename}"
+    file_url = f"{public_base_url(request, PUBLIC_API_BASE_URL)}/uploads/{unique_filename}"
     
-    material = Material(title=file.filename, url=file_url, type=upload_path.suffix.lstrip(".") or "file")
+    material = Material(title=file.filename or "Untitled file", url=file_url, type=upload_path.suffix.lstrip(".") or "file")
     topic.materials.append(material)
     await topic.save()
 
@@ -258,13 +279,19 @@ async def get_course_topics(course_id: PydanticObjectId):
     return topics
 
 
+def _check_can_join(course: Course, user: User) -> None:
+    if course_teacher_id(course) == str(user.id):
+        raise HTTPException(status_code=400, detail="You teach this class, so you can't join it as a student.")
+    if role_value(user) != "student":
+        raise HTTPException(status_code=403, detail="Only student accounts can join classes. Sign up as a student to join one.")
+
+
 @router.post("/join/{course_id}")
-async def join_course(course_id: PydanticObjectId, payload: JoinCourseRequest):
+async def join_course(course_id: PydanticObjectId, payload: JoinCourseRequest, user: User = Depends(current_user)):
     course = await Course.get(course_id)
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
-
-    user = await _get_user(payload.student_id)
+    _check_can_join(course, user)
     existing = await Enrollment.find_one(
         Enrollment.course_id == str(course_id),
         Enrollment.student_id == str(user.id),
@@ -286,12 +313,11 @@ async def join_course(course_id: PydanticObjectId, payload: JoinCourseRequest):
 
 
 @router.post("/join-by-code")
-async def join_course_by_code(payload: JoinByCodeRequest):
-    course = await Course.find_one(Course.join_code == payload.join_code)
+async def join_course_by_code(payload: JoinByCodeRequest, user: User = Depends(current_user)):
+    course = await Course.find_one(Course.join_code == payload.join_code.strip().upper())
     if not course:
         raise HTTPException(status_code=404, detail="Invalid join code. No classroom found.")
-
-    user = await _get_user(payload.user_id)
+    _check_can_join(course, user)
     existing = await Enrollment.find_one(
         Enrollment.course_id == str(course.id),
         Enrollment.student_id == str(user.id),
@@ -324,10 +350,8 @@ async def get_created_courses(user_id: PydanticObjectId):
 
 
 @router.delete("/{course_id}")
-async def delete_course(course_id: PydanticObjectId):
-    course = await Course.get(course_id)
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
+async def delete_course(course_id: PydanticObjectId, user: User = Depends(current_user)):
+    course = await require_course_teacher(course_id, user)
 
     # Delete all topics belonging to this course
     await Topic.find(Topic.course_id == str(course_id)).delete()
@@ -339,7 +363,8 @@ async def delete_course(course_id: PydanticObjectId):
 
 
 @router.delete("/{course_id}/topics/{topic_id}")
-async def delete_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId):
+async def delete_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId, user: User = Depends(current_user)):
+    await require_course_teacher(course_id, user)
     topic = await Topic.get(topic_id)
     if not topic or topic.course_id != str(course_id):
         raise HTTPException(status_code=404, detail="Topic not found")
@@ -349,7 +374,8 @@ async def delete_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId):
 
 
 @router.put("/{course_id}/topics/{topic_id}")
-async def update_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId, topic_data: TopicCreate):
+async def update_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId, topic_data: TopicCreate, user: User = Depends(current_user)):
+    await require_course_teacher(course_id, user)
     topic = await Topic.get(topic_id)
     if not topic or topic.course_id != str(course_id):
         raise HTTPException(status_code=404, detail="Topic not found")
@@ -361,7 +387,8 @@ async def update_topic(course_id: PydanticObjectId, topic_id: PydanticObjectId, 
 
 
 @router.delete("/{course_id}/topics/{topic_id}/materials/{material_index}")
-async def delete_material(course_id: PydanticObjectId, topic_id: PydanticObjectId, material_index: int):
+async def delete_material(course_id: PydanticObjectId, topic_id: PydanticObjectId, material_index: int, user: User = Depends(current_user)):
+    await require_course_teacher(course_id, user)
     topic = await Topic.get(topic_id)
     if not topic or topic.course_id != str(course_id):
         raise HTTPException(status_code=404, detail="Topic not found")
@@ -377,8 +404,9 @@ async def delete_material(course_id: PydanticObjectId, topic_id: PydanticObjectI
 
 
 @router.post("/{course_id}/reindex")
-async def reindex_course(course_id: str):
+async def reindex_course(course_id: str, user: User = Depends(current_user)):
     """Rebuild the RAG index for every uploaded file in a course (e.g. files added before RAG existed)."""
+    await require_course_teacher(course_id, user)
     topics = await Topic.find(Topic.course_id == course_id).to_list()
     await delete_course_chunks(course_id)
     indexed, skipped = [], []

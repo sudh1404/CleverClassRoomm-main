@@ -197,7 +197,7 @@ export default function StudyHome() {
                     )}
                     <button
                       onClick={(e) => remove(e, d.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-zinc-400 hover:text-red-600"
+                      className="md:opacity-0 md:group-hover:opacity-100 p-1 text-zinc-400 hover:text-red-600"
                       title="Delete"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

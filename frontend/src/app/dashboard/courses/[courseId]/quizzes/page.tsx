@@ -17,20 +17,26 @@ import {
   PlusCircle,
   Trash2,
   Eye,
+  Sparkles,
+  BarChart3,
+  Plus,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, apiError } from "@/lib/api";
 import { getAuthUser } from "@/lib/auth";
+import { useCourseRole } from "@/lib/useCourseRole";
+import QuizBuilder from "@/components/quiz/QuizBuilder";
+import QuizResults from "@/components/quiz/QuizResults";
 
-const STORAGE_KEY = "asc_student_id";
 
 interface QuizItem {
   _id: string;
   title: string;
   creator_id?: string | null;
+  official?: boolean;
   questions: {
     text: string;
     options: string[];
-    correct_option_index: number;
+    correct_option_index?: number;
     explanation?: string;
   }[];
   created_at?: string;
@@ -55,7 +61,9 @@ export default function StudentQuizzes() {
   const [quizzes, setQuizzes] = useState<QuizItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
-  const [isTeacher, setIsTeacher] = useState(false);
+  const { isTeacher, role, loading: roleLoading } = useCourseRole(courseId);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [resultsFor, setResultsFor] = useState<QuizItem | null>(null);
 
   // Completed quiz tracking
   const [completedQuizIds, setCompletedQuizIds] = useState<
@@ -90,15 +98,12 @@ export default function StudentQuizzes() {
     setLoading(true);
     try {
       const authUser = getAuthUser();
-      const sid = authUser?.id || window.localStorage.getItem(STORAGE_KEY) || "";
-      const userRole = authUser?.role || "student";
+      const sid = authUser?.id || "";
 
       const [quizRes, resultRes] = await Promise.all([
-        api.get(`/quizzes/course/${cid}`, {
-          params: { user_id: sid, role: userRole },
-        }),
+        api.get(`/quizzes/course/${cid}`),
         sid
-          ? api.get(`/quizzes/student/${sid}/results`)
+          ? api.get(`/quizzes/student/${sid}/results`).catch(() => ({ data: [] }))
           : Promise.resolve({ data: [] }),
       ]);
 
@@ -114,6 +119,7 @@ export default function StudentQuizzes() {
       setQuizzes(qz);
     } catch (e) {
       console.error("Load quizzes error", e);
+      setStatus(apiError(e, "Couldn't load quizzes."));
       setQuizzes([]);
     } finally {
       setLoading(false);
@@ -121,32 +127,8 @@ export default function StudentQuizzes() {
   }, []);
 
   useEffect(() => {
-    const checkRole = async () => {
-      const auth = getAuthUser();
-      if (!auth) return;
-      try {
-        const res = await api.get(`/courses/${courseId}`).catch(() => null);
-        const courseData = res?.data;
-        if (courseData) {
-          if (courseData.teacher_id === auth.id || auth.role === "teacher") {
-            setIsTeacher(true);
-          }
-        } else if (auth.role === "teacher") {
-          setIsTeacher(true);
-        }
-      } catch (e) {
-        console.error("Quizzes checkRole error:", e);
-      }
-    };
-    checkRole();
-    
     const authUser = getAuthUser();
-    const savedSid = window.localStorage.getItem(STORAGE_KEY) || "";
-    const sid = authUser?.role === "student" ? authUser.id : savedSid;
-    setStudentId(sid || "");
-    if (sid) {
-      window.localStorage.setItem(STORAGE_KEY, sid);
-    }
+    setStudentId(authUser?.id || "");
     if (courseId) {
       loadQuizzes(courseId);
     }
@@ -158,15 +140,12 @@ export default function StudentQuizzes() {
     setGenerating(true);
     setStatus("");
     try {
-      const authUser = getAuthUser();
-      const uid = authUser?.id || studentId;
       await api.post("/quizzes/ai-generate", {
         course_id: courseId,
         topic: generateTopic.trim(),
         title: generateTitle.trim() || undefined,
         num_questions: generateCount,
         difficulty: generateDifficulty,
-        user_id: uid || undefined,
       });
       setShowGenerateModal(false);
       setGenerateTopic("");
@@ -174,7 +153,7 @@ export default function StudentQuizzes() {
       loadQuizzes(courseId);
     } catch (err: any) {
       console.error(err);
-      setStatus(err?.response?.data?.detail || "Failed to generate quiz.");
+      setStatus(apiError(err, "Failed to generate quiz."));
     } finally {
       setGenerating(false);
     }
@@ -211,7 +190,7 @@ export default function StudentQuizzes() {
                 question: q.text,
                 options: q.options,
                 your_answer: answers[idx] ?? -1,
-                correct_answer: q.correct_option_index,
+                correct_answer: q.correct_option_index ?? -1,
                 explanation: q.explanation,
                 correct: isCorrect
             };
@@ -246,7 +225,7 @@ export default function StudentQuizzes() {
       setView("result");
     } catch (e) {
       console.error("Submit quiz error", e);
-      setStatus("Quiz submission failed. Please try again.");
+      setStatus(apiError(e, "Quiz submission failed. Please try again."));
     } finally {
       setSubmittingQuiz(false);
     }
@@ -275,13 +254,9 @@ export default function StudentQuizzes() {
 
   // --- Delete a practice quiz ---
   const deleteQuiz = async (quizId: string) => {
-    const authUser = getAuthUser();
-    const uid = authUser?.id || studentId;
-    if (!uid) return;
+    if (!window.confirm("Delete this quiz and all its scores?")) return;
     try {
-      await api.delete(`/quizzes/${quizId}`, {
-        params: { user_id: uid },
-      });
+      await api.delete(`/quizzes/${quizId}`);
       setQuizzes((prev) => prev.filter((q) => q._id !== quizId));
       setCompletedQuizIds((prev) => {
         const copy = { ...prev };
@@ -290,7 +265,7 @@ export default function StudentQuizzes() {
       });
     } catch (e: any) {
       console.error("Delete quiz error", e);
-      setStatus(e?.response?.data?.detail || "Failed to delete quiz.");
+      setStatus(apiError(e, "Failed to delete quiz."));
     }
   };
 
@@ -303,7 +278,7 @@ export default function StudentQuizzes() {
 
     return (
       <div className="flex flex-col h-full overflow-y-auto bg-gray-50 border-t border-gray-100">
-        <main className="flex-1 p-8 max-w-3xl mx-auto w-full">
+        <main className="flex-1 p-4 sm:p-8 max-w-3xl mx-auto w-full">
           {/* Progress bar */}
           <div className="mb-8">
             <div className="flex justify-between items-center mb-2">
@@ -334,7 +309,7 @@ export default function StudentQuizzes() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -30 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 mb-8"
+              className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 sm:p-8 mb-8"
             >
               <h3 className="text-xl font-bold text-gray-900 mb-6 leading-relaxed">
                 {question.text}
@@ -428,7 +403,7 @@ export default function StudentQuizzes() {
     const isPassing = resultData.percentage >= 60;
     return (
       <div className="flex flex-col h-full overflow-y-auto bg-gray-50 border-t border-gray-100">
-        <main className="flex-1 p-8 max-w-3xl mx-auto w-full">
+        <main className="flex-1 p-4 sm:p-8 max-w-3xl mx-auto w-full">
           {/* Score Card */}
           <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
@@ -552,7 +527,7 @@ export default function StudentQuizzes() {
   // --- LIST VIEW ---
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-gray-50 border-t border-gray-100">
-      <main className="flex-1 p-8 max-w-5xl mx-auto w-full">
+      <main className="flex-1 p-4 sm:p-8 max-w-5xl mx-auto w-full">
         {status ? (
           <p className="mb-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
             {status}
@@ -561,23 +536,47 @@ export default function StudentQuizzes() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              Available Quizzes
+              Quizzes
             </h2>
             <p className="text-gray-500 mt-1">
-              AI-generated and instructor-created quizzes.
+              {isTeacher
+                ? "Write a quiz yourself or let AI draft one from your class notes. Students see it straight away."
+                : "Quizzes set by your teacher. Each one can be submitted once."}
             </p>
           </div>
-          <button 
-            onClick={() => setShowGenerateModal(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition-colors whitespace-nowrap"
-          >
-              <PlusCircle className="w-4 h-4" /> Generate Quiz
-          </button>
+          {isTeacher && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setShowBuilder(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 rounded-xl text-sm font-bold transition-colors whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" /> Create quiz
+              </button>
+              <button
+                onClick={() => setShowGenerateModal(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition-colors whitespace-nowrap"
+              >
+                <Sparkles className="w-4 h-4" /> Generate with AI
+              </button>
+            </div>
+          )}
         </div>
+
+        {showBuilder && (
+          <QuizBuilder
+            courseId={courseId}
+            onClose={() => setShowBuilder(false)}
+            onSaved={() => {
+              setShowBuilder(false);
+              loadQuizzes(courseId);
+            }}
+          />
+        )}
+        {resultsFor && <QuizResults quizId={resultsFor._id} title={resultsFor.title} onClose={() => setResultsFor(null)} />}
 
         {/* Generate Modal */}
         <AnimatePresence>
-          {showGenerateModal && (
+          {showGenerateModal && isTeacher && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
               <motion.div
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -670,7 +669,9 @@ export default function StudentQuizzes() {
           )}
         </AnimatePresence>
 
-        {loading ? (
+        {!roleLoading && role === "none" ? (
+          <div className="py-20 text-center text-gray-500">You&apos;re not a member of this class.</div>
+        ) : loading ? (
           <div className="flex items-center justify-center py-20 text-gray-400">
             <Loader2 className="w-6 h-6 animate-spin mr-3" />
             Loading quizzes...
@@ -681,23 +682,27 @@ export default function StudentQuizzes() {
                <ClipboardList className="w-8 h-8 text-gray-300" />
             </div>
             <p className="text-gray-900 font-bold text-xl mb-2">
-              No quizzes available yet
+              No quizzes yet
             </p>
-            <p className="text-gray-500 mb-8 max-w-sm mx-auto">
-              Ready to test your knowledge? Use our AI generator to practice any topic right now!
+            <p className="text-gray-500 max-w-sm mx-auto px-4">
+              {isTeacher
+                ? "Create your first quiz by hand, or generate one from the notes you uploaded."
+                : "Your teacher hasn't set any quizzes yet. To practise on your own, use the Quiz tab in Study."}
             </p>
-            <button 
-              onClick={() => setShowGenerateModal(true)}
-              className="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-all hover:scale-105 active:scale-95"
-            >
-                <PlusCircle className="w-5 h-5" /> Practice with AI
-            </button>
+            {isTeacher && (
+              <button
+                onClick={() => setShowGenerateModal(true)}
+                className="mt-8 inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-all"
+              >
+                <PlusCircle className="w-5 h-5" /> Generate a quiz
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {quizzes.map((quiz, idx) => {
               const completed = completedQuizIds[quiz._id];
-              const isPractice = !!quiz.creator_id;
+              const isPractice = quiz.official === false;
               return (
                 <motion.div
                   key={quiz._id}
@@ -717,7 +722,7 @@ export default function StudentQuizzes() {
                           Practice
                         </span>
                       )}
-                      {completed ? (
+                      {isTeacher ? null : completed ? (
                         <span className="text-xs font-bold px-2.5 py-1 bg-emerald-100 text-emerald-700 rounded-full">
                           Score: {completed.score}/{completed.total}
                         </span>
@@ -771,8 +776,17 @@ export default function StudentQuizzes() {
                       )}
                     </button>
 
-                    {/* Delete button for practice quizzes */}
-                    {isPractice && (
+                    {isTeacher && (
+                      <button
+                        onClick={() => setResultsFor(quiz)}
+                        className="w-full flex items-center justify-center gap-2 py-2 rounded-xl font-semibold text-sm text-gray-700 hover:bg-gray-50 border border-gray-200 transition-all"
+                      >
+                        <BarChart3 className="w-3.5 h-3.5" /> Student scores
+                      </button>
+                    )}
+
+                    {/* Teachers can delete any quiz in their class; students only their old practice ones */}
+                    {(isTeacher || isPractice) && (
                       <button
                         onClick={() => deleteQuiz(quiz._id)}
                         className="w-full flex items-center justify-center gap-2 py-2 rounded-xl font-semibold text-sm text-rose-500 hover:bg-rose-50 border border-rose-100 transition-all"

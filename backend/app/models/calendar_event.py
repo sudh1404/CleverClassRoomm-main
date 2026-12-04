@@ -10,15 +10,21 @@ class EventType(str, Enum):
     HOLIDAY = "holiday"
     GENERAL = "general"
 
+
+class EventVisibility(str, Enum):
+    CLASS = "class"        # set by the teacher: everyone in the class sees it
+    PERSONAL = "personal"  # only the person who added it sees it
+
+
 class CalendarEvent(Document):
     title: str
     description: Optional[str] = None
     date: datetime
     event_type: EventType = EventType.GENERAL
-    course: Link[Course]
+    course: Optional[Link[Course]] = None  # personal events don't need a class
     course_id: str = ""  # Plain string copy for reliable querying
-    creator_id: str  # User ID of the teacher who created it
+    creator_id: str  # User ID of whoever added it
+    visibility: EventVisibility = EventVisibility.CLASS  # events made before this field were class events
 
     class Settings:
         name = "calendar_events"
-

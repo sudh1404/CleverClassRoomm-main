@@ -1,6 +1,9 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
 from app.models.user import User, UserRole
+from app.api.access import current_user, role_value
 from passlib.context import CryptContext
 
 router = APIRouter()
@@ -12,7 +15,12 @@ class UserCreate(BaseModel):
     name: str
     email: str
     password: str
-    role: UserRole = UserRole.USER
+    # Account type chosen on the sign-up page. Admin accounts can't be created from the web.
+    role: Literal["teacher", "student"] = "student"
+
+
+class RoleChoice(BaseModel):
+    role: Literal["teacher", "student"]
 
 class UserLogin(BaseModel):
     email: str
@@ -45,7 +53,7 @@ async def register(user_data: UserCreate):
     if existing_user:
         if not (existing_user.hashed_password or "").strip():
             existing_user.name = user_data.name
-            existing_user.role = user_data.role
+            existing_user.role = UserRole(user_data.role)
             existing_user.hashed_password = pwd_context.hash(user_data.password)
             await existing_user.save()
             return {"message": "Account recovered successfully", "id": str(existing_user.id)}
@@ -56,7 +64,7 @@ async def register(user_data: UserCreate):
         email=user_data.email, 
         hashed_password=hashed_password, 
         name=user_data.name,
-        role=user_data.role
+        role=UserRole(user_data.role)
     )
     await user.insert()
     return {"message": "User registered successfully", "id": str(user.id)}
@@ -71,4 +79,16 @@ async def login(login_data: UserLogin):
         raise HTTPException(status_code=400, detail="Incorrect email or password")
     
     # In a real app, generate JWT here
-    return {"message": "Login successful", "email": user.email, "role": user.role, "id": str(user.id), "name": user.name}
+    return {"message": "Login successful", "email": user.email, "role": role_value(user), "id": str(user.id), "name": user.name}
+
+
+@router.post("/role")
+async def choose_role(choice: RoleChoice, user: User = Depends(current_user)):
+    """Accounts made before teacher/student accounts existed pick their type once."""
+    if role_value(user) in ("teacher", "student", "admin"):
+        if role_value(user) == choice.role:
+            return {"role": choice.role}
+        raise HTTPException(status_code=400, detail="Your account type is already set.")
+    user.role = UserRole(choice.role)
+    await user.save()
+    return {"role": choice.role}

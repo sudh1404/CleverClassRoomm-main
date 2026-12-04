@@ -1,4 +1,5 @@
 "use client";
+import { getAuthUser } from "@/lib/auth";
 
 import React, { useState } from "react";
 import {
@@ -28,7 +29,7 @@ export default function AIPlanner({ courseId, courseTitle }: AIPlannerProps) {
   const [status, setStatus] = useState<string>("");
 
   React.useEffect(() => {
-    const sid = window.localStorage.getItem("asc_student_id") || "";
+    const sid = getAuthUser()?.id || "";
     setStudentId(sid);
   }, []);
 
