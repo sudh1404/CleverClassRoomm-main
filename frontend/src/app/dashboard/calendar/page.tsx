@@ -105,9 +105,9 @@ export default function GlobalCalendar() {
   };
 
   const renderHeader = () => (
-    <div className="flex items-center justify-between mb-8">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
       <div>
-        <h2 className="text-3xl font-black text-gray-900 tracking-tight">
+        <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
           Academic Schedule
         </h2>
         <div className="flex items-center gap-2 mt-1">

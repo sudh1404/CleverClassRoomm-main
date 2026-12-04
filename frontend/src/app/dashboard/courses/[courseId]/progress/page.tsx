@@ -80,7 +80,7 @@ export default function CourseDashboard() {
   const assignments = data?.assignments || [];
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-[#F8FAFC]">
+    <div className="flex flex-col h-full overflow-y-auto bg-slate-50">
       <TopNav title="Class Dashboard" />
       
       <main className="flex-1 p-6 lg:p-10 max-w-7xl mx-auto w-full">

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 import { api } from "@/lib/api";
 import { saveAuthUser } from "@/lib/auth";
 
@@ -53,7 +54,8 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-[family-name:var(--font-geist-sans)]">
+    <div className="relative min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+      <ThemeToggle className="absolute top-4 right-4" />
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-black">
           Sign in to your account

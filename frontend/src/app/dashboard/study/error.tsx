@@ -5,7 +5,7 @@ import Link from "next/link";
 /** Shown instead of a blank screen if anything in the Study pages crashes. */
 export default function StudyError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <div className="h-screen flex flex-col items-center justify-center px-6 text-center bg-white">
+    <div className="h-full min-h-[60vh] flex flex-col items-center justify-center px-6 text-center bg-white">
       <p className="text-[15px] text-zinc-900">Something went wrong on this page.</p>
       <p className="mt-2 max-w-md text-sm text-zinc-500">{error.message}</p>
       <div className="mt-6 flex gap-4">

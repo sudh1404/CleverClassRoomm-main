@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Menu } from "lucide-react";
 import Sidebar from "@/components/layout/Sidebar";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 import { getAuthUser } from "@/lib/auth";
 
 export default function DashboardLayout({
@@ -12,6 +15,7 @@ export default function DashboardLayout({
 }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const user = getAuthUser();
@@ -34,10 +38,25 @@ export default function DashboardLayout({
   const role = auth?.role || "user";
 
   return (
-    <div className="flex h-screen bg-white overflow-hidden">
-      <Sidebar role={role as any} />
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        {children}
+    <div className="flex h-[100dvh] bg-white overflow-hidden">
+      <Sidebar role={role as "student" | "teacher" | "user"} mobileOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Phone header: menu button opens the sidebar as a drawer */}
+        <div className="md:hidden flex items-center justify-between h-12 px-2 border-b border-zinc-200 bg-white shrink-0">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            className="p-2 rounded-lg text-zinc-600 hover:bg-zinc-100"
+            aria-label="Open menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+          <Link href="/dashboard" className="text-[15px] font-semibold tracking-tight text-zinc-900">
+            CleverClassroom
+          </Link>
+          <ThemeToggle />
+        </div>
+        <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

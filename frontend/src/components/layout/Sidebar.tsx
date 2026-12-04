@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -24,8 +25,12 @@ import { clearAuthUser } from "@/lib/auth";
 
 export default function Sidebar({
   role,
+  mobileOpen = false,
+  onClose,
 }: {
   role: "student" | "teacher" | "user";
+  mobileOpen?: boolean;
+  onClose?: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -34,6 +39,12 @@ export default function Sidebar({
   const courseMatch = pathname.match(/\/dashboard\/courses\/([^\/]+)/);
   const isCourseContext = !!courseMatch;
   const currCourseId = courseMatch ? courseMatch[1] : null;
+
+  // On phones the sidebar is a drawer: close it after navigating.
+  useEffect(() => {
+    onClose?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   const handleLogout = () => {
     clearAuthUser();
@@ -111,7 +122,20 @@ export default function Sidebar({
     }`;
 
   return (
-    <aside className="flex flex-col w-60 h-screen px-3 py-5 overflow-y-auto bg-white border-r border-zinc-200 shrink-0">
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 md:hidden"
+          style={{ background: "rgba(0,0,0,0.45)" }}
+          onClick={onClose}
+          aria-hidden
+        />
+      )}
+    <aside
+      className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-64 md:w-60 h-screen px-3 py-5 overflow-y-auto bg-white border-r border-zinc-200 shrink-0 transition-transform duration-200 md:translate-x-0 ${
+        mobileOpen ? "translate-x-0" : "-translate-x-full"
+      }`}
+    >
       <Link href="/dashboard" className="px-3 mb-8 block">
         <span className="text-[15px] font-semibold tracking-tight text-zinc-900">CleverClassroom</span>
       </Link>
@@ -149,6 +173,7 @@ export default function Sidebar({
         </nav>
 
         <div className="pt-6 space-y-0.5 border-t border-zinc-100">
+          <ThemeToggle withLabel />
           <Link href="/settings" className={linkClass(pathname === "/settings")}>
             <Settings className="w-4 h-4" strokeWidth={1.75} /> Settings
           </Link>
@@ -158,5 +183,6 @@ export default function Sidebar({
         </div>
       </div>
     </aside>
+    </>
   );
 }

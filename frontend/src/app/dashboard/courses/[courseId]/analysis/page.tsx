@@ -59,6 +59,32 @@ export default function ClassroomAnalysis() {
     );
   }
 
+  if (!data || !data.metrics) {
+    return (
+      <div className="flex flex-col h-full bg-gray-50">
+        <TopNav title="Feature Analysis" />
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+          <AlertCircle className="w-8 h-8 text-gray-400" />
+          <p className="text-gray-700 font-medium">No analysis yet</p>
+          <p className="text-sm text-gray-500 max-w-sm">
+            The report appears once there are submitted quizzes or assignments in this class.
+          </p>
+          {user && (
+            <button onClick={() => fetchAnalysis(user)} className="mt-2 px-4 py-2 text-sm rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50">
+              Try again
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  data.mastery = data.mastery || [];
+  data.top_topics = data.top_topics || [];
+  data.bottom_topics = data.bottom_topics || [];
+  data.metrics.score_dist = data.metrics.score_dist || {};
+  data.metrics.trend = data.metrics.trend || [];
+
   const isTeacher = data?.role === "teacher";
 
   return (
@@ -119,22 +145,22 @@ export default function ClassroomAnalysis() {
                     <ResponsiveContainer width="100%" height="100%">
                         {isTeacher ? (
                             <BarChart data={Object.entries(data.metrics.score_dist).map(([name, value]) => ({ name, value }))}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-zinc-200)" />
                                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 12, fontWeight: 600}} />
-                                <Bar dataKey="value" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                                <Bar dataKey="value" fill="var(--color-zinc-800)" radius={[6, 6, 0, 0]} />
                             </BarChart>
                         ) : (
                             <AreaChart data={data.metrics.trend}>
                                 <defs>
                                     <linearGradient id="colorScore" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                                        <stop offset="5%" stopColor="var(--color-zinc-800)" stopOpacity={0.3}/>
+                                        <stop offset="95%" stopColor="var(--color-zinc-800)" stopOpacity={0}/>
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-zinc-200)" />
                                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 12, fontWeight: 600}} />
                                 <Tooltip contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)'}} />
-                                <Area type="monotone" dataKey="score" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorScore)" />
+                                <Area type="monotone" dataKey="score" stroke="var(--color-zinc-800)" strokeWidth={3} fillOpacity={1} fill="url(#colorScore)" />
                             </AreaChart>
                         )}
                     </ResponsiveContainer>

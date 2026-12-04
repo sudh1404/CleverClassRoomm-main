@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BookOpen, FileText, Layers, MessageSquareQuote, ScanText, Sparkles, Users } from "lucide-react";
 import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 
 const FEATURES = [
   {
@@ -52,7 +53,7 @@ function LiveDemo() {
 
   return (
     <div className="relative w-full max-w-xl mx-auto">
-      <div className="grid grid-cols-5 gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.25)]">
+      <div className="grid grid-cols-5 gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.35)]">
         {/* Document */}
         <div className="col-span-2 rounded-xl border border-zinc-100 bg-zinc-50/70 p-4">
           <div className="flex items-center gap-2 mb-4">
@@ -64,12 +65,11 @@ function LiveDemo() {
             {lines.map((w, i) => (
               <motion.div
                 key={i}
-                className="h-1.5 rounded-full"
+                className={`h-1.5 rounded-full transition-colors duration-500 ${
+                  i === cited && step >= 4 ? "bg-zinc-900" : "bg-zinc-300"
+                }`}
                 style={{ width: `${w}%` }}
-                animate={{
-                  backgroundColor: i === cited && step >= 4 ? "#18181b" : "#d4d4d8",
-                  scaleY: i === cited && step >= 4 ? 1.6 : 1,
-                }}
+                animate={{ scaleY: i === cited && step >= 4 ? 1.6 : 1 }}
                 transition={{ duration: 0.4 }}
               />
             ))}
@@ -111,16 +111,13 @@ function LiveDemo() {
                 className="text-[13px] leading-relaxed text-zinc-700"
               >
                 Mitochondria turn glucose into ATP, the energy cells use for almost everything
-                <motion.span
-                  className="ml-1 inline-block rounded px-1 text-[11px] align-super"
-                  animate={{
-                    backgroundColor: step >= 4 ? "#18181b" : "#f4f4f5",
-                    color: step >= 4 ? "#fafafa" : "#71717a",
-                  }}
-                  transition={{ duration: 0.3 }}
+                <span
+                  className={`ml-1 inline-block rounded px-1 text-[11px] align-super transition-colors duration-300 ${
+                    step >= 4 ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-500"
+                  }`}
                 >
                   [1]
-                </motion.span>
+                </span>
                 .
               </motion.div>
             )}
@@ -151,12 +148,13 @@ export default function Home() {
   useRedirectIfSignedIn();
 
   return (
-    <div className="min-h-screen bg-white text-zinc-900">
+    <div className="min-h-screen bg-white text-zinc-900 overflow-x-hidden">
       {/* Nav */}
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-zinc-100">
-        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <span className="text-[15px] font-semibold tracking-tight">CleverClassroom</span>
-          <nav className="flex items-center gap-2">
+          <nav className="flex items-center gap-1 sm:gap-2">
+            <ThemeToggle />
             <Link href="/login" className="px-3 py-1.5 text-sm text-zinc-600 hover:text-zinc-900">
               Log in
             </Link>
@@ -172,11 +170,11 @@ export default function Home() {
         <motion.div
           aria-hidden
           className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full"
-          style={{ background: "radial-gradient(closest-side, rgba(24,24,27,0.06), transparent)" }}
+          style={{ background: "radial-gradient(closest-side, color-mix(in srgb, var(--color-zinc-900) 7%, transparent), transparent)" }}
           animate={{ scale: [1, 1.08, 1] }}
           transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
         />
-        <div className="relative max-w-6xl mx-auto px-6 pt-20 pb-16 grid lg:grid-cols-2 gap-14 items-center">
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-6 pt-12 sm:pt-20 pb-12 sm:pb-16 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
           <div>
             <motion.div
               variants={fadeUp}

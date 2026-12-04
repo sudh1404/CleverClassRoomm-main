@@ -39,7 +39,12 @@ export default function CourseTutor() {
   const [studentId, setStudentId] = useState("");
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // Chat history starts open on wide screens and closed on phones.
+  useEffect(() => {
+    if (window.innerWidth >= 1024) setIsSidebarOpen(true);
+  }, []);
   
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -193,13 +198,13 @@ export default function CourseTutor() {
   ];
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-white">
+    <div className="flex flex-col h-full overflow-hidden bg-white">
       <TopNav title="Tutor" />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative flex flex-1 overflow-hidden">
         {/* Conversation history */}
         {isSidebarOpen && (
-          <aside className="w-60 shrink-0 border-r border-zinc-200 flex flex-col">
+          <aside className="absolute lg:static inset-y-0 left-0 z-20 w-64 lg:w-60 shrink-0 border-r border-zinc-200 bg-white flex flex-col shadow-xl lg:shadow-none">
             <div className="p-3">
               <button
                 onClick={startNewChat}
@@ -248,7 +253,7 @@ export default function CourseTutor() {
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto" ref={scrollRef}>
-            <div className="max-w-3xl mx-auto px-6 py-10 space-y-8">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-12 pb-8 sm:py-10 space-y-8">
               {messages.length === 0 && !loading && (
                 <div className="pt-16 text-center">
                   <h2 className="text-xl font-medium text-zinc-900">What do you want to learn?</h2>
@@ -309,7 +314,7 @@ export default function CourseTutor() {
           </div>
 
           {/* Input */}
-          <div className="px-6 pb-6 pt-2">
+          <div className="px-3 sm:px-6 pb-4 sm:pb-6 pt-2">
             <form onSubmit={handleSend} className="max-w-3xl mx-auto">
               {selectedFile && (
                 <div className="mb-2 inline-flex items-center gap-2 px-3 py-1 text-xs text-zinc-600 bg-zinc-100 rounded-full">

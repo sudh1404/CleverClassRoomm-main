@@ -148,7 +148,7 @@ export default function LocalClassroomCalendar() {
             className="flex items-center text-sm font-black text-cyan-600 mb-2 hover:gap-2 transition-all uppercase tracking-widest">
             <ArrowLeft className="w-4 h-4 mr-2" /> Back to Classroom
           </button>
-          <h2 className="text-3xl font-black text-gray-900 tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
             {course?.title || "Class"} — Events
           </h2>
           <div className="flex items-center gap-2 mt-1">
@@ -239,16 +239,16 @@ export default function LocalClassroomCalendar() {
     return (
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <button onClick={() => router.push(`/dashboard/courses/${courseId}`)}
               className="flex items-center text-sm font-black text-cyan-600 mb-2 hover:gap-2 transition-all uppercase tracking-widest">
               <ArrowLeft className="w-4 h-4 mr-2" /> Back to Classroom
             </button>
-            <h2 className="text-3xl font-black text-gray-900 tracking-tight">{course?.title || "Class"} Calendar</h2>
+            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">{course?.title || "Class"} Calendar</h2>
             <p className="text-gray-500 font-medium">Click any day to add an event</p>
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button onClick={() => { setSelectedDate(new Date()); setIsModalOpen(true); }}
               className="flex items-center gap-2 px-5 py-2.5 bg-cyan-600 text-white rounded-2xl font-bold text-sm hover:bg-cyan-700 transition-all shadow-lg shadow-cyan-100">
               <Plus className="w-4 h-4" /> Add Event

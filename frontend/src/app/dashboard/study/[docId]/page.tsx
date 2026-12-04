@@ -57,6 +57,7 @@ export default function StudyWorkspace() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState<Tab>("Chat");
+  const [mobilePane, setMobilePane] = useState<"doc" | "tools">("tools"); // phones show one pane at a time
   const [jump, setJump] = useState<{ page: number; n: number }>({ page: 1, n: 0 });
 
   useEffect(() => {
@@ -80,14 +81,17 @@ export default function StudyWorkspace() {
   }, [isProcessing, userId, docId]);
 
   // The counter makes repeated clicks on the same page scroll again.
-  const jumpTo = (p: number) => setJump((j) => ({ page: p, n: j.n + 1 }));
+  const jumpTo = (p: number) => {
+    setJump((j) => ({ page: p, n: j.n + 1 }));
+    setMobilePane("doc"); // on phones, show the page that was cited
+  };
 
   if (loadError) return <div className="p-10 text-sm text-zinc-500">{loadError}</div>;
   if (!doc) return <div className="p-10 text-sm text-zinc-400">Loading…</div>;
 
   if (doc.status === "processing" || doc.status === "failed") {
     return (
-      <div className="h-screen flex flex-col items-center justify-center px-6 text-center bg-white">
+      <div className="h-full min-h-[60vh] flex flex-col items-center justify-center px-6 text-center bg-white">
         {doc.status === "processing" ? (
           <>
             <Loader2 className="w-5 h-5 animate-spin text-zinc-400" />
@@ -110,18 +114,29 @@ export default function StudyWorkspace() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-white">
+    <div className="flex flex-col h-full bg-white">
       <header className="flex items-center gap-3 h-14 px-4 border-b border-zinc-200 shrink-0">
         <Link href="/dashboard/study" className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100" title="All documents">
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <h1 className="flex-1 truncate text-[15px] font-medium text-zinc-900">{doc.title}</h1>
-        <span className="text-xs text-zinc-400">{countLabel(doc.type, doc.page_count)}</span>
+        <span className="hidden sm:inline text-xs text-zinc-400">{countLabel(doc.type, doc.page_count)}</span>
+        <div className="md:hidden flex rounded-lg border border-zinc-200 p-0.5 text-xs">
+          {(["doc", "tools"] as const).map((pane) => (
+            <button
+              key={pane}
+              onClick={() => setMobilePane(pane)}
+              className={`px-2.5 py-1 rounded-md ${mobilePane === pane ? "bg-zinc-900 text-white" : "text-zinc-500"}`}
+            >
+              {pane === "doc" ? "Document" : "Study"}
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
         {/* Document */}
-        <section className="hidden md:block flex-1 bg-zinc-50 border-r border-zinc-200">
+        <section className={`${mobilePane === "doc" ? "block" : "hidden"} md:block flex-1 min-w-0 bg-zinc-50 border-r border-zinc-200`}>
           {doc.type === "pdf" ? (
             <PageViewer doc={doc} userId={userId} jump={jump} />
           ) : (
@@ -130,13 +145,13 @@ export default function StudyWorkspace() {
         </section>
 
         {/* Study tools */}
-        <section className="w-full md:w-[460px] shrink-0 flex flex-col">
-          <nav className="flex gap-5 px-5 border-b border-zinc-200 shrink-0">
+        <section className={`${mobilePane === "tools" ? "flex" : "hidden"} md:flex w-full md:w-[420px] lg:w-[460px] shrink-0 flex-col min-h-0`}>
+          <nav className="flex gap-5 px-4 sm:px-5 border-b border-zinc-200 shrink-0 overflow-x-auto">
             {TABS.map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`py-3 text-sm border-b-2 -mb-px transition-colors ${
+                className={`py-3 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors ${
                   tab === t ? "border-zinc-900 text-zinc-900" : "border-transparent text-zinc-400 hover:text-zinc-700"
                 }`}
               >
@@ -166,7 +181,7 @@ function PageViewer({ doc, userId, jump }: { doc: Doc; userId: string; jump: { p
 
   const pages = Array.from({ length: doc.page_count }, (_, i) => i + 1);
   return (
-    <div className="h-full overflow-y-auto px-8 py-6 space-y-6">
+    <div className="h-full overflow-y-auto px-3 sm:px-8 py-4 sm:py-6 space-y-6">
       {pages.map((n) => (
         <div key={n} ref={(el) => { pageRefs.current[n - 1] = el; }} className="max-w-3xl mx-auto scroll-mt-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -207,13 +222,13 @@ function TextViewer({ doc, userId, jump }: { doc: Doc; userId: string; jump: { p
 
   const unit = countLabel(doc.type, 1).replace(/^1 /, "");
   return (
-    <div className="h-full overflow-y-auto px-8 py-6">
+    <div className="h-full overflow-y-auto px-3 sm:px-8 py-4 sm:py-6">
       <div className="max-w-3xl mx-auto space-y-6">
         {pages.map((p, i) => (
           <div
             key={i}
             ref={(el) => { if (p.page) refs.current[p.page] = el; }}
-            className="bg-white border border-zinc-200 rounded-lg px-8 py-7 scroll-mt-4"
+            className="bg-white border border-zinc-200 rounded-lg px-4 sm:px-8 py-5 sm:py-7 scroll-mt-4"
           >
             {p.page && unit !== "Document" && (
               <p className="mb-3 text-xs text-zinc-400 capitalize">{unit} {p.page}</p>
