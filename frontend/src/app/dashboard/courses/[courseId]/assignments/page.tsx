@@ -356,10 +356,12 @@ export default function StudentAssignments() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">
-              Coding Tasks &amp; Assessments
+              Assignments
             </h2>
             <p className="text-gray-500 mt-1">
-              Submit code solutions and view your evaluation results.
+              {isTeacher
+                ? "Set assignments with due dates, then grade submissions with AI and send results to students."
+                : "Submit your work before the due date and see your results once your teacher sends them."}
             </p>
           </div>
           {isTeacher && (

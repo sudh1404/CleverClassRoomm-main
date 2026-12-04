@@ -17,8 +17,13 @@ Difficulty: {difficulty}
 
 Topic: {topic}
 
-Course material excerpts (when present, base the questions on these so the quiz matches what was taught):
+Class notes uploaded by the teacher:
 {context}
+
+Source rule: when class notes are given above, every question must be answerable from those notes:
+use their facts, terms, examples and numbers, and do not test anything they don't cover. Spread the
+questions across the different notes passages. Only when the notes say "None provided" may you use
+general knowledge of the topic.
 
 Return ONLY a valid JSON array (no markdown, no extra text) in this exact format:
 [
@@ -54,7 +59,7 @@ Topic: {topic}
 Requested Count: {num_questions}
 Requested Difficulty: {difficulty}
 
-Course material excerpts (base the questions on these when present):
+Class notes (when given, every question must be answerable from them):
 {context}
 
 Issues found in the previous draft:

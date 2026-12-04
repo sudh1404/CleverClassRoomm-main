@@ -89,6 +89,24 @@ export default function StudentQuizzes() {
   // Teacher Actions
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [generateTopic, setGenerateTopic] = useState("");
+  // What the AI quiz is based on: "all" class notes, "topic:<id>" or "file:<url>".
+  const [generateSource, setGenerateSource] = useState("all");
+  const [notesTopics, setNotesTopics] = useState<{ _id: string; title: string; materials: { title: string; url: string }[] }[]>([]);
+  const [notesLoaded, setNotesLoaded] = useState(false);
+
+  const openGenerate = async () => {
+    setShowGenerateModal(true);
+    setStatus("");
+    try {
+      const res = await api.get(`/courses/${courseId}/topics`);
+      setNotesTopics(res.data || []);
+    } catch {
+      setNotesTopics([]);
+    } finally {
+      setNotesLoaded(true);
+    }
+  };
+  const hasNotes = notesTopics.some((t) => (t.materials || []).length > 0);
   const [generateTitle, setGenerateTitle] = useState("");
   const [generateCount, setGenerateCount] = useState(5);
   const [generateDifficulty, setGenerateDifficulty] = useState("medium");
@@ -136,19 +154,22 @@ export default function StudentQuizzes() {
 
   const handleGenerateQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!generateTopic.trim()) return;
+    if (!hasNotes && !generateTopic.trim()) return;
     setGenerating(true);
     setStatus("");
     try {
       await api.post("/quizzes/ai-generate", {
         course_id: courseId,
         topic: generateTopic.trim(),
+        notes_topic_id: generateSource.startsWith("topic:") ? generateSource.slice(6) : undefined,
+        source_url: generateSource.startsWith("file:") ? generateSource.slice(5) : undefined,
         title: generateTitle.trim() || undefined,
         num_questions: generateCount,
         difficulty: generateDifficulty,
       });
       setShowGenerateModal(false);
       setGenerateTopic("");
+      setGenerateSource("all");
       setGenerateTitle("");
       loadQuizzes(courseId);
     } catch (err: any) {
@@ -553,7 +574,7 @@ export default function StudentQuizzes() {
                 <Plus className="w-4 h-4" /> Create quiz
               </button>
               <button
-                onClick={() => setShowGenerateModal(true)}
+                onClick={openGenerate}
                 className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-sm transition-colors whitespace-nowrap"
               >
                 <Sparkles className="w-4 h-4" /> Generate with AI
@@ -582,10 +603,10 @@ export default function StudentQuizzes() {
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden p-8"
+                className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 sm:p-8"
               >
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-bold text-gray-900">AI Quiz Generator</h3>
+                  <h3 className="text-xl font-bold text-gray-900">Generate a quiz from your notes</h3>
                   <button onClick={() => setShowGenerateModal(false)} className="p-1 hover:bg-gray-100 rounded-full transition-colors">
                     <XCircle className="w-5 h-5 text-gray-400" />
                   </button>
@@ -593,13 +614,41 @@ export default function StudentQuizzes() {
 
                 <form onSubmit={handleGenerateQuiz} className="space-y-5">
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1.5">Learning Topic</label>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">Based on</label>
+                    {!notesLoaded ? (
+                      <p className="text-sm text-gray-400">Loading your notes...</p>
+                    ) : hasNotes ? (
+                      <select
+                        value={generateSource}
+                        onChange={(e) => setGenerateSource(e.target.value)}
+                        className="w-full px-4 py-3 border-2 border-gray-100 rounded-xl focus:border-indigo-500 outline-none transition-all font-medium bg-white"
+                      >
+                        <option value="all">All class notes</option>
+                        {notesTopics.filter((t) => (t.materials || []).length > 0).map((t) => (
+                          <optgroup key={t._id} label={t.title}>
+                            <option value={`topic:${t._id}`}>Everything in {t.title}</option>
+                            {t.materials.map((m) => (
+                              <option key={m.url} value={`file:${m.url}`}>{m.title}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                        This class has no notes yet, so the quiz will use general knowledge of the topic below. Upload notes in Notes to base quizzes on them.
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-gray-700 mb-1.5">
+                      {hasNotes ? "Focus on (optional)" : "Topic"}
+                    </label>
                     <input
                       type="text"
-                      placeholder="e.g. Recursion in Python"
+                      placeholder={hasNotes ? "e.g. price elasticity (leave empty to cover everything)" : "e.g. Recursion in Python"}
                       value={generateTopic}
                       onChange={(e) => setGenerateTopic(e.target.value)}
-                      required
+                      required={notesLoaded && !hasNotes}
                       className="w-full px-4 py-3 border-2 border-gray-100 rounded-xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all font-medium"
                     />
                   </div>
@@ -651,7 +700,7 @@ export default function StudentQuizzes() {
                     </button>
                     <button
                       type="submit"
-                      disabled={generating || !generateTopic.trim()}
+                      disabled={generating || !notesLoaded || (!hasNotes && !generateTopic.trim())}
                       className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:bg-indigo-300 transition-colors flex items-center gap-2"
                     >
                       {generating ? (
@@ -691,7 +740,7 @@ export default function StudentQuizzes() {
             </p>
             {isTeacher && (
               <button
-                onClick={() => setShowGenerateModal(true)}
+                onClick={openGenerate}
                 className="mt-8 inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition-all"
               >
                 <PlusCircle className="w-5 h-5" /> Generate a quiz

@@ -160,3 +160,70 @@ def test_upload_links_use_the_public_address():
     # Running locally: keep the local address.
     local = _request({}, host="127.0.0.1:8001")
     assert access.public_base_url(local, "http://127.0.0.1:8001") == "http://127.0.0.1:8001"
+
+
+def test_ai_quiz_needs_notes_or_a_topic(monkeypatch):
+    async def no_notes(*a, **k):
+        return "", []
+
+    monkeypatch.setattr(quizzes, "notes_context", no_notes)
+    with pytest.raises(HTTPException) as e:
+        run(quizzes.ai_generate_quiz(quizzes.AIQuizGenerate(course_id=COURSE.id), user=TEACHER))
+    assert e.value.status_code == 400
+    assert "no notes" in e.value.detail
+
+
+def test_ai_quiz_is_built_from_the_notes(monkeypatch):
+    seen = {}
+
+    async def notes(course_id, focus="", topic_id=None, source_url=None, k=10):
+        seen["args"] = (course_id, focus, topic_id)
+        return "[1] (Unit 2 > notes.pdf)\nElasticity measures responsiveness.", ["notes.pdf"]
+
+    async def fake_generate(topic, num_questions=5, difficulty="medium", context=""):
+        seen["context"] = context
+        seen["topic"] = topic
+        return [{"text": "What does elasticity measure?", "options": ["Responsiveness", "Cost", "Tax", "Supply"],
+                 "correct_option_index": 0, "explanation": "From the notes."}]
+
+    class FakeQuiz:
+        def __init__(self, **kw):
+            self.__dict__.update(kw)
+            self.id = PydanticObjectId()
+
+        async def insert(self):
+            pass
+
+    monkeypatch.setattr(quizzes, "notes_context", notes)
+    monkeypatch.setattr(quizzes, "generate_quiz_questions", fake_generate)
+    monkeypatch.setattr(quizzes, "Quiz", FakeQuiz)
+    out = run(quizzes.ai_generate_quiz(quizzes.AIQuizGenerate(course_id=COURSE.id, num_questions=1), user=TEACHER))
+    assert "Elasticity measures responsiveness" in seen["context"]
+    assert seen["topic"] == "notes.pdf"  # no focus typed: named after the notes it came from
+    assert out["grounded_in_materials"] and out["based_on"] == ["notes.pdf"]
+
+
+def test_quiz_passages_are_spread_across_files():
+    from app.rag.notes import spread
+
+    chunks = [SimpleNamespace(source_url=f"f{f}", material_title=f"f{f}", page=p, chunk_index=0)
+              for f in range(2) for p in range(20)]
+    picked = spread(chunks, 6)
+    assert len(picked) == 6
+    assert {c.source_url for c in picked} == {"f0", "f1"}
+    assert max(c.page for c in picked if c.source_url == "f0") > 10  # not just the first pages
+
+
+def test_reminders_put_overdue_and_grading_first():
+    from datetime import datetime, timedelta
+    from app.api.reminders import Reminder, _sort
+
+    now = datetime(2026, 12, 4, 12, 0)
+    items = [
+        Reminder(kind="quiz", id="1", title="q", status="todo"),
+        Reminder(kind="event", id="2", title="e", status="upcoming", due=now + timedelta(days=1)),
+        Reminder(kind="assignment", id="3", title="late", status="overdue", due=now - timedelta(days=1)),
+        Reminder(kind="assignment", id="4", title="soon", status="due", due=now + timedelta(days=2)),
+        Reminder(kind="assignment", id="5", title="sooner", status="due", due=now + timedelta(hours=5)),
+    ]
+    assert [r.id for r in _sort(items)] == ["3", "5", "4", "2", "1"]

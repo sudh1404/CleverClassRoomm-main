@@ -14,10 +14,10 @@ import {
   School,
   Loader2,
   AlertCircle,
-  ClipboardCheck,
   CalendarDays
 } from "lucide-react";
 import { useCourseRole } from "@/lib/useCourseRole";
+import RemindersPanel from "@/components/reminders/RemindersPanel";
 
 interface Course {
   _id: string;
@@ -90,15 +90,6 @@ export default function CourseStream() {
       color: "bg-rose-100 text-rose-600 border-rose-200",
       hover: "hover:bg-rose-50 hover:border-rose-300",
       btn: "bg-rose-600 hover:bg-rose-700"
-    },
-    {
-      title: "Evaluator Hub",
-      desc: "Review all student assignments, track AI scores, and manage grading.",
-      path: `/dashboard/courses/${courseId}/evaluator`,
-      icon: ClipboardCheck,
-      color: "bg-indigo-100 text-indigo-600 border-indigo-200",
-      hover: "hover:bg-indigo-50 hover:border-indigo-300",
-      btn: "bg-indigo-600 hover:bg-indigo-700"
     }
   ];
 
@@ -154,6 +145,8 @@ export default function CourseStream() {
                         )}
                     </div>
                 </motion.div>
+
+                <RemindersPanel courseId={courseId} />
 
                 <div className="mb-8">
                      <h2 className="text-2xl font-black text-slate-800 tracking-tight">Course Features</h2>

@@ -22,6 +22,15 @@ class UserCreate(BaseModel):
 class RoleChoice(BaseModel):
     role: Literal["teacher", "student"]
 
+
+class ProfileUpdate(BaseModel):
+    name: str
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
 class UserLogin(BaseModel):
     email: str
     password: str
@@ -92,3 +101,36 @@ async def choose_role(choice: RoleChoice, user: User = Depends(current_user)):
     user.role = UserRole(choice.role)
     await user.save()
     return {"role": choice.role}
+
+
+
+def _profile(user: User) -> dict:
+    return {"id": str(user.id), "name": user.name, "email": user.email, "role": role_value(user)}
+
+
+@router.get("/me")
+async def get_me(user: User = Depends(current_user)):
+    return _profile(user)
+
+
+@router.patch("/me")
+async def update_me(data: ProfileUpdate, user: User = Depends(current_user)):
+    name = " ".join(data.name.split())
+    if not name:
+        raise HTTPException(status_code=400, detail="Your name can't be empty.")
+    if len(name) > 80:
+        raise HTTPException(status_code=400, detail="That name is too long.")
+    user.name = name
+    await user.save()
+    return _profile(user)
+
+
+@router.post("/password")
+async def change_password(data: PasswordChange, user: User = Depends(current_user)):
+    if not await _verify_user_password(user, data.current_password):
+        raise HTTPException(status_code=400, detail="Your current password is wrong.")
+    if len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="Use at least 6 characters for the new password.")
+    user.hashed_password = pwd_context.hash(data.new_password)
+    await user.save()
+    return {"message": "Password changed"}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { getAuthUser } from "./auth";
 
 export type CourseRole = "teacher" | "student" | "none";
 
@@ -14,23 +15,29 @@ export interface CourseInfo {
   my_role: CourseRole;
 }
 
-// One request per class per page load, shared by the sidebar and the page.
+// One request per class per signed-in user, shared by the sidebar and the page. Keyed by user,
+// so switching accounts in the same tab never reuses the previous account's role.
 const cache = new Map<string, Promise<CourseInfo | null>>();
 
+export function clearCourseCache(): void {
+  cache.clear();
+}
+
 export function loadCourse(courseId: string, fresh = false): Promise<CourseInfo | null> {
-  if (fresh || !cache.has(courseId)) {
+  const key = `${getAuthUser()?.id || "anon"}:${courseId}`;
+  if (fresh || !cache.has(key)) {
     cache.set(
-      courseId,
+      key,
       api
         .get(`/courses/${courseId}`)
         .then((r) => r.data as CourseInfo)
         .catch(() => {
-          cache.delete(courseId);
+          cache.delete(key);
           return null;
         }),
     );
   }
-  return cache.get(courseId)!;
+  return cache.get(key)!;
 }
 
 /** The class, and whether the signed-in user teaches it, is a student in it, or neither.
@@ -56,3 +63,5 @@ export function useCourseRole(courseId?: string | null) {
   const role: CourseRole = course?.my_role ?? "none";
   return { course, role, isTeacher: role === "teacher", isStudent: role === "student", loading };
 }
+
+if (typeof window !== "undefined") window.addEventListener("cc-signed-out", clearCourseCache);

@@ -2,7 +2,9 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import TopNav from "@/components/layout/TopNav";
+import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useCourseRole } from "@/lib/useCourseRole";
 import { Send, Loader2, Paperclip, X, FileText, Plus, History, Trash2, ChevronLeft } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -35,6 +37,8 @@ type SourceItem = {
 export default function CourseTutor() {
   const params = useParams();
   const courseId = params.courseId as string;
+  // Only the teacher can attach files here; students study their own files in the Study space.
+  const { isTeacher } = useCourseRole(courseId);
 
   const [studentId, setStudentId] = useState("");
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -260,6 +264,12 @@ export default function CourseTutor() {
                   <p className="mt-2 text-sm text-zinc-500">
                     Answers come from your course materials, with the page they came from.
                   </p>
+                  {!isTeacher && (
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Want help with your own file? Open it in{" "}
+                      <Link href="/dashboard/study" className="underline hover:text-zinc-700">Study</Link>.
+                    </p>
+                  )}
                   <div className="mt-8 flex flex-wrap justify-center gap-2">
                     {suggestions.map((q) => (
                       <button
@@ -326,20 +336,24 @@ export default function CourseTutor() {
                 </div>
               )}
               <div className="flex items-center gap-2 px-3 py-2 border border-zinc-200 rounded-xl focus-within:border-zinc-400 bg-white">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-1.5 text-zinc-400 hover:text-zinc-900"
-                  title="Attach a file"
-                >
-                  <Paperclip className="w-4 h-4" />
-                </button>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
+                {isTeacher && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="p-1.5 text-zinc-400 hover:text-zinc-900"
+                      title="Attach a file"
+                    >
+                      <Paperclip className="w-4 h-4" />
+                    </button>
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </>
+                )}
                 <input
                   type="text"
                   value={input}

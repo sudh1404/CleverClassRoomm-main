@@ -6,7 +6,8 @@ from datetime import datetime
 from typing import Optional, List
 
 from beanie import PydanticObjectId
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from app.api.access import course_teacher_id, optional_user
 from pydantic import BaseModel, Field
 
 from app.agents.student_chatbot_agent import generate_personalized_student_answer
@@ -56,7 +57,7 @@ async def _resolve_course_for_student(student_id: str, course_id: Optional[str])
         if enrollment:
             return str(course_id)
         course = await Course.get(PydanticObjectId(course_id))
-        if course and str(course.teacher.ref.id) == student_id:
+        if course and course_teacher_id(course) == student_id:
             return str(course_id)
         raise HTTPException(status_code=403, detail="Access denied for this course")
     enrollments = await Enrollment.find(Enrollment.student_id == student_id).to_list()
@@ -140,32 +141,32 @@ def _excerpt_answer(answer: str, rag_sources: list[dict]) -> str:
 # --- Endpoints ---
 
 @router.get("/sessions")
-async def list_chat_sessions(student_id: str, course_id: Optional[str] = None):
-    query = {"student_id": student_id}
+async def list_chat_sessions(student_id: str = "", course_id: Optional[str] = None, user: Optional[User] = Depends(optional_user)):
+    query = {"student_id": str(user.id) if user else student_id}
     if course_id:
         query["course_id"] = course_id
     sessions = await ChatSession.find(query).sort("-updated_at").to_list()
     return [{"id": str(s.id), "title": s.title, "updated_at": s.updated_at, "message_count": len(s.messages)} for s in sessions]
 
 @router.get("/sessions/{session_id}")
-async def get_chat_session(session_id: str):
+async def get_chat_session(session_id: str, user: Optional[User] = Depends(optional_user)):
     session = await ChatSession.get(PydanticObjectId(session_id))
-    if not session:
+    if not session or (user and session.student_id != str(user.id)):
         raise HTTPException(status_code=404, detail="Session not found")
     return session
 
 @router.delete("/sessions/{session_id}")
-async def delete_chat_session(session_id: str):
+async def delete_chat_session(session_id: str, user: Optional[User] = Depends(optional_user)):
     session = await ChatSession.get(PydanticObjectId(session_id))
-    if not session:
+    if not session or (user and session.student_id != str(user.id)):
         raise HTTPException(status_code=404, detail="Session not found")
     await session.delete()
     return {"status": "deleted"}
 
 @router.post("/ask")
-async def ask_student_chatbot(payload: StudentChatRequest):
+async def ask_student_chatbot(payload: StudentChatRequest, user: Optional[User] = Depends(optional_user)):
     try:
-        student_id = payload.student_id.strip()
+        student_id = str(user.id) if user else payload.student_id.strip()
         question = payload.question.strip()
         course_id = await _resolve_course_for_student(student_id, payload.course_id)
         class_context, sources = await _build_class_context(course_id)
@@ -208,12 +209,21 @@ async def ask_student_chatbot_with_file(
     course_id: Optional[str] = Form(None),
     history: str = Form("[]"),
     session_id: Optional[str] = Form(None),
-    file: Optional[UploadFile] = File(None)
+    file: Optional[UploadFile] = File(None),
+    user: Optional[User] = Depends(optional_user),
 ):
     try:
-        student_id = student_id.strip()
+        student_id = str(user.id) if user else student_id.strip()
         question = question.strip()
         resolved_course_id = await _resolve_course_for_student(student_id, course_id)
+        if file and resolved_course_id:
+            # Only the teacher adds documents to a class; students study their own files in the Study space.
+            course = await Course.get(PydanticObjectId(resolved_course_id))
+            if not course or course_teacher_id(course) != student_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Students can't upload files in a class. Open the Study space to study your own documents.",
+                )
         try:
             history_list = json.loads(history)
             history_text = "\n".join([f"{turn.get('role', 'user')}: {turn.get('content', '')}" for turn in history_list[-6:]])

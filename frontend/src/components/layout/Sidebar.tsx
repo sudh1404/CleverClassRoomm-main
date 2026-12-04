@@ -18,7 +18,6 @@ import {
   LogOut,
   ArrowLeft,
   Bot,
-  ClipboardCheck,
   Sparkles
 } from "lucide-react";
 import { clearAuthUser } from "@/lib/auth";
@@ -105,12 +104,6 @@ export default function Sidebar({
       href: `/dashboard/courses/${currCourseId}/calendar`,
       icon: CalendarDays,
     },
-    {
-      name: "Evaluator",
-      href: `/dashboard/courses/${currCourseId}/evaluator`,
-      isTeacherOnly: true,
-      icon: ClipboardCheck,
-    },
   ];
 
   const filteredCourseNavItems = courseNavItems.filter(item => {
@@ -190,7 +183,7 @@ export default function Sidebar({
 
         <div className="pt-6 space-y-0.5 border-t border-zinc-100">
           <ThemeToggle withLabel />
-          <Link href="/settings" className={linkClass(pathname === "/settings")}>
+          <Link href="/dashboard/settings" className={linkClass(pathname === "/dashboard/settings")}>
             <Settings className="w-4 h-4" strokeWidth={1.75} /> Settings
           </Link>
           <button type="button" onClick={handleLogout} className={`${linkClass(false)} w-full`}>

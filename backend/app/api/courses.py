@@ -338,6 +338,17 @@ async def join_course_by_code(payload: JoinByCodeRequest, user: User = Depends(c
     }
 
 
+@router.delete("/{course_id}/leave")
+async def leave_course(course_id: PydanticObjectId, user: User = Depends(current_user)):
+    """A student leaves a class. Their past submissions and scores stay with the teacher."""
+    deleted = await Enrollment.find(
+        {"course_id": str(course_id), "$or": [{"student_id": str(user.id)}, {"student_id": user.id}]}
+    ).delete()
+    if not deleted or not getattr(deleted, "deleted_count", 0):
+        raise HTTPException(status_code=404, detail="You are not a student in this class.")
+    return {"message": "You left the class"}
+
+
 @router.get("/created-by/{user_id}")
 async def get_created_courses(user_id: PydanticObjectId):
     user = await _get_user(user_id)

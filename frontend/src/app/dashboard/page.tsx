@@ -5,6 +5,7 @@ import TopNav from "@/components/layout/TopNav";
 import { api } from "@/lib/api";
 import { getAuthUser, isTeacherAccount } from "@/lib/auth";
 import { apiError } from "@/lib/api";
+import RemindersPanel from "@/components/reminders/RemindersPanel";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -186,6 +187,8 @@ export default function UnifiedDashboard() {
             Syncing classrooms...
           </div>
         )}
+
+        <RemindersPanel />
 
         {/* Classes this teacher created */}
         {(isTeacher || createdCourses.length > 0) && (

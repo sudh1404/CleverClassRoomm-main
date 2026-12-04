@@ -4,7 +4,8 @@ from typing import List, Optional
 from app.models.quiz import Quiz, Question, QuizResult
 from beanie import PydanticObjectId
 from app.agents.quiz_agent import generate_quiz_questions
-from app.rag.store import format_context, search
+from app.rag.notes import notes_context
+from app.models.course import Topic
 from app.agents.analytics import update_knowledge_profile
 from app.api.access import (
     course_role,
@@ -41,7 +42,9 @@ class QuizSubmit(BaseModel):
 
 class AIQuizGenerate(BaseModel):
     course_id: PydanticObjectId
-    topic: str
+    topic: str = ""  # optional focus, e.g. "price elasticity"
+    notes_topic_id: Optional[str] = None  # base it on one notes topic
+    source_url: Optional[str] = None  # or on one uploaded file
     title: Optional[str] = None
     num_questions: int = 5
     difficulty: str = "medium"
@@ -114,13 +117,32 @@ async def ai_generate_quiz(payload: AIQuizGenerate, user: User = Depends(current
     students practise with their own quizzes in the Study space.
     """
     await require_course_teacher(payload.course_id, user)
-    # Ground the quiz in the course's own uploaded materials when they cover the topic.
-    hits = await search(payload.topic, course_id=str(payload.course_id), k=6)
-    context = format_context(hits, max_chars_per_chunk=900) if hits else ""
+    # Base the quiz on the notes the teacher uploaded: the chosen topic or file, or all of them.
+    num = max(1, min(int(payload.num_questions or 5), 20))
+    focus = (payload.topic or "").strip()
+    context, used_files = await notes_context(
+        str(payload.course_id), focus=focus, topic_id=payload.notes_topic_id, source_url=payload.source_url,
+        k=max(8, num * 2),
+    )
+    if not context:
+        if payload.notes_topic_id or payload.source_url:
+            raise HTTPException(status_code=400, detail="Those notes have no readable text yet. If you just uploaded them, wait a minute and try again.")
+        if not focus:
+            raise HTTPException(status_code=400, detail="This class has no notes yet. Upload notes first, or type a topic for the quiz.")
+
+    label = focus
+    if not label and payload.notes_topic_id:
+        try:
+            notes_topic = await Topic.get(PydanticObjectId(payload.notes_topic_id))
+            label = notes_topic.title if notes_topic else ""
+        except Exception:
+            label = ""
+    if not label:
+        label = used_files[0] if len(used_files) == 1 else "the class notes"
 
     raw_questions = await generate_quiz_questions(
-        payload.topic,
-        num_questions=payload.num_questions,
+        label,
+        num_questions=num,
         difficulty=payload.difficulty,
         context=context,
     )
@@ -131,12 +153,12 @@ async def ai_generate_quiz(payload: AIQuizGenerate, user: User = Depends(current
             options=q["options"],
             correct_option_index=q["correct_option_index"],
             explanation=q.get("explanation"),
-            topic_ids=[payload.topic.strip().lower()],
+            topic_ids=[label.strip().lower()],
         )
         for q in raw_questions
     ]
 
-    title = payload.title or f"AI Quiz: {payload.topic}"
+    title = (payload.title or "").strip() or f"Quiz: {label[:1].upper() + label[1:]}"
     quiz = Quiz(
         title=title,
         course=payload.course_id,
@@ -150,7 +172,8 @@ async def ai_generate_quiz(payload: AIQuizGenerate, user: User = Depends(current
         "quiz_id": str(quiz.id),
         "title": quiz.title,
         "question_count": len(questions),
-        "grounded_in_materials": bool(hits),
+        "grounded_in_materials": bool(context),
+        "based_on": used_files,
     }
 
 

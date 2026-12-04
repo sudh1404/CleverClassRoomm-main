@@ -33,6 +33,7 @@ export function getAuthUser(): AuthUser | null {
 
 export function clearAuthUser(): void {
   if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event("cc-signed-out"));
   window.localStorage.removeItem(AUTH_STORAGE_KEY);
   window.localStorage.removeItem(STUDENT_ID_STORAGE_KEY);
 }

@@ -47,7 +47,7 @@ export default function GlobalTodo() {
     setStudentId(sid);
     if (isTeacherAccount(auth)) {
       setLoading(false);
-      setStatus("This list is for students. To grade work, open a class and go to Evaluator.");
+      setStatus("This list is for students. To grade work, open a class and go to Assignments.");
     } else if (sid) {
       loadGlobalTodo(sid);
     } else {

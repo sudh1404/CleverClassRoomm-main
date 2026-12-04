@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from . import auth, courses, assignments, quizzes, analytics, planner, chatbot, evaluator, calendar, analysis, study
+from . import auth, courses, assignments, quizzes, analytics, planner, chatbot, evaluator, calendar, analysis, study, reminders
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
@@ -14,3 +14,4 @@ api_router.include_router(calendar.router, prefix="/calendar", tags=["calendar"]
 api_router.include_router(analysis.router, prefix="/analysis", tags=["analysis"])
 
 api_router.include_router(study.router, prefix="/study", tags=["study"])
+api_router.include_router(reminders.router, prefix="/reminders", tags=["reminders"])

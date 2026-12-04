@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Next.js-frontend-000000?logo=nextdotjs&logoColor=white" alt="Next.js">
   <img src="https://img.shields.io/badge/MongoDB-database-47A248?logo=mongodb&logoColor=white" alt="MongoDB">
   <img src="https://img.shields.io/badge/Gemini-LLM%20%2B%20embeddings-4285F4?logo=googlegemini&logoColor=white" alt="Gemini">
-  <img src="https://img.shields.io/badge/tests-160%20passing-2ea44f" alt="160 tests">
+  <img src="https://img.shields.io/badge/tests-164%20passing-2ea44f" alt="164 tests">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
@@ -59,7 +59,7 @@ document and cites the page, a **section-by-section summary**, **flashcards** an
   schemas, with one self-repair retry, so the UI never receives half-formed data. Final grades are computed in code,
   anchored to real test results.
 - 🛟 **Built to keep working.** Busy or rate-limited models are retried and swapped for backup models, slow work runs
-  in the background, and 160 automated tests run on every push.
+  in the background, and 164 automated tests run on every push.
 
 ---
 
@@ -116,8 +116,8 @@ assignments for that course.</sub></p>
 |---|---|
 | 🏫 **Classrooms** | Create classes with join codes, organise materials by topic; uploads are indexed for the tutor automatically. |
 | 🔐 **Teacher and student accounts** | Chosen at sign-up. Only a class's teacher can post notes, set quizzes and assignments, grade or post class events; the backend checks every request, not just the UI. |
-| ❓ **Quizzes** | Write a quiz by hand or generate one grounded in the course's own materials. Students get the answers only after submitting; teachers see every student's score. |
-| 📅 **Class calendar** | Teachers post dates for the whole class; anyone can add private reminders only they see. |
+| ❓ **Quizzes** | Write a quiz by hand or generate one from the class notes (all of them, one topic or one file). Students get the answers only after submitting; teachers see every student's score. |
+| 📅 **Class calendar and reminders** | Teachers post dates for the whole class; anyone can add private reminders. A reminders bell shows work due, quizzes not taken and submissions waiting to be graded. |
 | ✅ **AI grading** | Code is run against test cases in an isolated sandbox; Gemini scores a rubric; the final grade is computed in code. Theory answers get a rubric too. |
 | 📊 **Class insights** | AI-written reports on class health, mastery gaps and students falling behind. |
 
@@ -338,7 +338,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-**160 tests** run on every push with GitHub Actions, with no API key or database needed, and the frontend is
+**164 tests** run on every push with GitHub Actions, with no API key or database needed, and the frontend is
 type-checked and built in CI too. The tests cover file storage that survives a wiped disk, file-type detection
 for every format (with missing and wrong extensions), Google Docs and link import, background processing, OCR batching
 and caching, model retries and backup models, chunking, BM25 and hybrid ranking, PDF-to-citation retrieval, schema
@@ -360,7 +360,7 @@ backend/
   app/storage.py       Uploaded files on disk, with a copy in MongoDB (GridFS)
   evals/               Quiz and retrieval evaluations
   scripts/             One-off database maintenance helpers
-  tests/               160 tests
+  tests/               164 tests
 frontend/
   src/app/             Next.js pages: dashboard, study, courses (tutor, quizzes, assignments, ...)
   src/components/      Layout and shared components
