@@ -168,7 +168,7 @@ export default function CourseNotes() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
             <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-amber-100 text-amber-600 rounded-xl flex items-center justify-center shadow-sm">
+                <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center shadow-sm">
                     <BookOpen className="w-6 h-6" />
                 </div>
                 <div>
@@ -182,13 +182,13 @@ export default function CourseNotes() {
                    <div className="flex gap-2">
                        <button 
                          onClick={() => setShowTopicModal(true)}
-                         className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
+                         className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
                        >
                           <Plus className="w-4 h-4" /> New Topic
                        </button>
                        <button 
                          onClick={openUpload}
-                         className="flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
+                         className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm"
                        >
                           <UploadCloud className="w-4 h-4" /> Upload Note
                        </button>
@@ -224,7 +224,7 @@ export default function CourseNotes() {
                         <div className="px-5 sm:px-8 py-6 border-b border-gray-50 bg-gray-50/50 flex justify-between items-start">
                             <div>
                                 <h3 className="text-lg font-black text-gray-900 tracking-tight flex items-center gap-2">
-                                    <FileText className="w-5 h-5 text-amber-500" />
+                                    <FileText className="w-5 h-5 text-indigo-500" />
                                     {topic.title}
                                 </h3>
                                 {topic.description && (
@@ -262,14 +262,14 @@ export default function CourseNotes() {
                                             target="_blank"
                                             rel="noreferrer"
                                             whileHover={{ scale: 1.02 }}
-                                            className="block p-4 rounded-2xl border border-gray-50 bg-white hover:border-amber-100 hover:bg-amber-50/30 transition-all"
+                                            className="block p-4 rounded-2xl border border-gray-50 bg-white hover:border-indigo-100 hover:bg-indigo-50/30 transition-all"
                                         >
                                         <div className="flex items-center justify-between mb-3">
                                             <div className={`p-2.5 rounded-xl ${m.type === 'pdf' ? 'bg-rose-50 text-rose-500' : 'bg-blue-50 text-blue-500'}`}>
                                                 {m.type === 'pdf' ? <FileText className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
                                             </div>
                                             <div className="p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <Download className="w-4 h-4 text-gray-400 group-hover:text-amber-600" />
+                                                <Download className="w-4 h-4 text-gray-400 group-hover:text-indigo-600" />
                                             </div>
                                         </div>
                                         <h4 className="font-bold text-gray-900 text-sm line-clamp-1 mb-1">{m.title}</h4>
@@ -318,7 +318,7 @@ export default function CourseNotes() {
                                     type="text" 
                                     value={topicTitle}
                                     onChange={(e) => setTopicTitle(e.target.value)}
-                                    className="w-full p-4 border-2 border-gray-100 rounded-xl outline-none focus:border-amber-500 transition-colors" 
+                                    className="w-full p-4 border-2 border-gray-100 rounded-xl outline-none focus:border-indigo-500 transition-colors" 
                                     placeholder="e.g. Unit 1: Neural Networks"
                                 />
                             </div>
@@ -327,13 +327,13 @@ export default function CourseNotes() {
                                 <textarea 
                                     value={topicDesc}
                                     onChange={(e) => setTopicDesc(e.target.value)}
-                                    className="w-full p-4 border-2 border-gray-100 rounded-xl outline-none focus:border-amber-500 transition-colors h-24 resize-none" 
+                                    className="w-full p-4 border-2 border-gray-100 rounded-xl outline-none focus:border-indigo-500 transition-colors h-24 resize-none" 
                                     placeholder="Briefly describe what this topic covers..."
                                 />
                             </div>
                             <div className="flex justify-end gap-3 pt-4">
                                 <button type="button" onClick={() => { setShowTopicModal(false); setEditingTopicId(null); setTopicTitle(""); setTopicDesc(""); }} className="px-6 py-3 font-bold text-gray-500 hover:bg-gray-100 rounded-xl transition-colors">Cancel</button>
-                                <button type="submit" className="px-8 py-3 bg-slate-900 text-white font-black rounded-xl hover:bg-slate-800 transition-colors">
+                                <button type="submit" className="px-8 py-3 bg-indigo-600 text-white font-black rounded-xl hover:bg-indigo-700 transition-colors">
                                     {editingTopicId ? "Update Topic" : "Create Topic"}
                                 </button>
                             </div>
@@ -362,7 +362,7 @@ export default function CourseNotes() {
                                     list="existing-topics"
                                     value={selectedTopicName}
                                     onChange={(e) => setSelectedTopicName(e.target.value)}
-                                    className="w-full p-4 border-2 border-gray-100 rounded-xl outline-none focus:border-amber-500 transition-colors bg-white font-bold"
+                                    className="w-full p-4 border-2 border-gray-100 rounded-xl outline-none focus:border-indigo-500 transition-colors bg-white font-bold"
                                     placeholder="Type a new or existing topic..."
                                 />
                                 <datalist id="existing-topics">
@@ -375,7 +375,7 @@ export default function CourseNotes() {
                                 <input 
                                     type="file" 
                                     onChange={(e) => { setUploadFile(e.target.files?.[0] || null); setUploadError(""); }}
-                                    className="w-full p-4 border-2 border-dashed border-gray-200 rounded-xl outline-none hover:border-amber-500 transition-colors" 
+                                    className="w-full p-4 border-2 border-dashed border-gray-200 rounded-xl outline-none hover:border-indigo-500 transition-colors" 
                                 />
                             </div>
                             <p className="text-xs text-gray-400">PDFs, slides, Word files, photos and scans all work.</p>
@@ -387,7 +387,7 @@ export default function CourseNotes() {
                                 <button 
                                     type="submit" 
                                     disabled={uploading}
-                                    className="px-8 py-3 bg-amber-600 text-white font-black rounded-xl hover:bg-amber-700 transition-colors disabled:bg-amber-300 flex items-center gap-2"
+                                    className="px-8 py-3 bg-indigo-600 text-white font-black rounded-xl hover:bg-indigo-700 transition-colors disabled:bg-indigo-300 flex items-center gap-2"
                                 >
                                     {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <UploadCloud className="w-5 h-5" />}
                                     {uploading ? "Uploading..." : "Upload Material"}

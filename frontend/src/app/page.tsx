@@ -66,7 +66,7 @@ function LiveDemo() {
               <motion.div
                 key={i}
                 className={`h-1.5 rounded-full transition-colors duration-500 ${
-                  i === cited && step >= 4 ? "bg-zinc-900" : "bg-zinc-300"
+                  i === cited && step >= 4 ? "bg-indigo-500" : "bg-zinc-300"
                 }`}
                 style={{ width: `${w}%` }}
                 animate={{ scaleY: i === cited && step >= 4 ? 1.6 : 1 }}
@@ -113,7 +113,7 @@ function LiveDemo() {
                 Mitochondria turn glucose into ATP, the energy cells use for almost everything
                 <span
                   className={`ml-1 inline-block rounded px-1 text-[11px] align-super transition-colors duration-300 ${
-                    step >= 4 ? "bg-zinc-900 text-white" : "bg-zinc-100 text-zinc-500"
+                    step >= 4 ? "bg-indigo-600 text-white" : "bg-zinc-100 text-zinc-500"
                   }`}
                 >
                   [1]
@@ -158,7 +158,7 @@ export default function Home() {
             <Link href="/login" className="px-3 py-1.5 text-sm text-zinc-600 hover:text-zinc-900">
               Log in
             </Link>
-            <Link href="/signup" className="px-3.5 py-1.5 text-sm rounded-lg bg-zinc-900 text-white hover:bg-zinc-800">
+            <Link href="/signup" className="px-3.5 py-1.5 text-sm rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">
               Get started
             </Link>
           </nav>
@@ -170,7 +170,7 @@ export default function Home() {
         <motion.div
           aria-hidden
           className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full"
-          style={{ background: "radial-gradient(closest-side, color-mix(in srgb, var(--color-zinc-900) 7%, transparent), transparent)" }}
+          style={{ background: "radial-gradient(closest-side, color-mix(in srgb, var(--color-indigo-500) 12%, transparent), transparent)" }}
           animate={{ scale: [1, 1.08, 1] }}
           transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
         />
@@ -200,7 +200,7 @@ export default function Home() {
               exact page behind every answer.
             </motion.p>
             <motion.div variants={fadeUp} initial="hidden" animate="show" custom={3} className="mt-8 flex flex-wrap gap-3">
-              <Link href="/signup" className="px-5 py-2.5 text-sm rounded-xl bg-zinc-900 text-white hover:bg-zinc-800">
+              <Link href="/signup" className="px-5 py-2.5 text-sm rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">
                 Start studying, free
               </Link>
               <Link href="/login" className="px-5 py-2.5 text-sm rounded-xl border border-zinc-200 text-zinc-700 hover:bg-zinc-50">
@@ -245,7 +245,7 @@ export default function Home() {
           <div className="mt-10 grid sm:grid-cols-3 gap-8">
             {STEPS.map((s, i) => (
               <motion.div key={s.n} variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true }} custom={i} className="text-center">
-                <div className="mx-auto w-9 h-9 rounded-full bg-zinc-900 text-white text-sm flex items-center justify-center">{s.n}</div>
+                <div className="mx-auto w-9 h-9 rounded-full bg-indigo-600 text-white text-sm flex items-center justify-center">{s.n}</div>
                 <h3 className="mt-4 text-[15px] font-medium">{s.title}</h3>
                 <p className="mt-1 text-sm text-zinc-500">{s.text}</p>
               </motion.div>
@@ -259,7 +259,7 @@ export default function Home() {
         <BookOpen className="mx-auto w-6 h-6 text-zinc-400" strokeWidth={1.5} />
         <h2 className="mt-4 text-3xl font-semibold tracking-tight">Your next exam, sorted.</h2>
         <p className="mt-3 text-zinc-500">Free to use. Bring any document.</p>
-        <Link href="/signup" className="mt-8 inline-block px-6 py-3 text-sm rounded-xl bg-zinc-900 text-white hover:bg-zinc-800">
+        <Link href="/signup" className="mt-8 inline-block px-6 py-3 text-sm rounded-xl bg-indigo-600 text-white hover:bg-indigo-700">
           Create your account
         </Link>
       </section>

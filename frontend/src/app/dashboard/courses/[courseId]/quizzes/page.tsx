@@ -387,7 +387,7 @@ export default function StudentQuizzes() {
               <button
                 onClick={submitQuiz}
                 disabled={!allAnswered || submittingQuiz}
-                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white px-6 py-2.5 rounded-xl font-bold shadow-sm transition-colors"
+                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white px-6 py-2.5 rounded-xl font-bold shadow-sm transition-colors"
               >
                 {submittingQuiz ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -804,7 +804,7 @@ export default function StudentQuizzes() {
                       }}
                       className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold transition-all ${
                         isTeacher
-                          ? "bg-slate-900 text-white hover:bg-slate-800"
+                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
                           : completed
                             ? "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
                             : "bg-blue-600 text-white hover:bg-blue-700 shadow-sm"

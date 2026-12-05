@@ -364,7 +364,7 @@ export default function CourseTutor() {
                 <button
                   type="submit"
                   disabled={(!input.trim() && !selectedFile) || loading}
-                  className="p-2 rounded-lg bg-zinc-900 text-white disabled:bg-zinc-200 disabled:text-zinc-400"
+                  className="p-2 rounded-lg bg-indigo-600 text-white disabled:bg-zinc-200 disabled:text-zinc-400"
                   title="Send"
                 >
                   <Send className="w-4 h-4" />

@@ -126,7 +126,7 @@ export default function StudyWorkspace() {
             <button
               key={pane}
               onClick={() => setMobilePane(pane)}
-              className={`px-2.5 py-1 rounded-md ${mobilePane === pane ? "bg-zinc-900 text-white" : "text-zinc-500"}`}
+              className={`px-2.5 py-1 rounded-md ${mobilePane === pane ? "bg-indigo-600 text-white" : "text-zinc-500"}`}
             >
               {pane === "doc" ? "Document" : "Study"}
             </button>
@@ -152,7 +152,7 @@ export default function StudyWorkspace() {
                 key={t}
                 onClick={() => setTab(t)}
                 className={`py-3 text-sm whitespace-nowrap border-b-2 -mb-px transition-colors ${
-                  tab === t ? "border-zinc-900 text-zinc-900" : "border-transparent text-zinc-400 hover:text-zinc-700"
+                  tab === t ? "border-indigo-600 text-indigo-700" : "border-transparent text-zinc-400 hover:text-zinc-700"
                 }`}
               >
                 {t}
@@ -356,7 +356,7 @@ function ChatTab({ doc, userId, onJump }: { doc: Doc; userId: string; onJump: (p
             placeholder="Ask about this document…"
             className="flex-1 py-1 text-sm outline-none bg-transparent placeholder:text-zinc-400"
           />
-          <button type="submit" disabled={!input.trim() || loading} className="p-2 rounded-lg bg-zinc-900 text-white disabled:bg-zinc-200 disabled:text-zinc-400">
+          <button type="submit" disabled={!input.trim() || loading} className="p-2 rounded-lg bg-indigo-600 text-white disabled:bg-zinc-200 disabled:text-zinc-400">
             <Send className="w-4 h-4" />
           </button>
         </div>
@@ -375,7 +375,7 @@ function GenerateButton({ label, loading, onClick }: { label: string; loading: b
     <button
       onClick={onClick}
       disabled={loading}
-      className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-zinc-900 text-white disabled:bg-zinc-300"
+      className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white disabled:bg-zinc-300"
     >
       {loading && <Loader2 className="w-4 h-4 animate-spin" />}
       {loading ? "Working…" : label}

@@ -219,7 +219,7 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
           <button
             type="button"
             onClick={() => openForm(selected)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
           >
             <Plus className="w-4 h-4" /> Add event
           </button>
@@ -257,12 +257,12 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
                   onClick={() => setSelected(d)}
                   onDoubleClick={() => openForm(d)}
                   className={`min-h-[52px] sm:min-h-[96px] bg-white p-1 sm:p-2 text-left align-top transition-colors hover:bg-zinc-50 ${
-                    isSel ? "ring-2 ring-inset ring-zinc-900" : ""
+                    isSel ? "ring-2 ring-inset ring-indigo-500" : ""
                   } ${isSameMonth(d, month) ? "" : "opacity-40"}`}
                 >
                   <span
                     className={`inline-flex w-6 h-6 items-center justify-center rounded-md text-xs ${
-                      isToday ? "bg-zinc-900 text-white" : "text-zinc-700"
+                      isToday ? "bg-indigo-600 text-white" : "text-zinc-700"
                     }`}
                   >
                     {format(d, "d")}
@@ -393,7 +393,7 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={isTeacher ? "e.g. Midterm exam" : "e.g. Revise chapter 3"}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                   autoFocus
                 />
               </label>
@@ -406,7 +406,7 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     required
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </label>
                 <label className="block">
@@ -414,7 +414,7 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
                   <select
                     value={type}
                     onChange={(e) => setType(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900"
+                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
                   >
                     <option value="general">General</option>
                     <option value="exam">Exam</option>
@@ -431,10 +431,10 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
                     <label
                       key={a.value}
                       className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm cursor-pointer ${
-                        audience === a.value ? "border-zinc-900 bg-zinc-50" : "border-zinc-200"
+                        audience === a.value ? "border-indigo-500 bg-indigo-50" : "border-zinc-200"
                       }`}
                     >
-                      <input type="radio" name="audience" value={a.value} checked={audience === a.value} onChange={() => setAudience(a.value)} className="accent-zinc-900" />
+                      <input type="radio" name="audience" value={a.value} checked={audience === a.value} onChange={() => setAudience(a.value)} className="accent-indigo-600" />
                       {a.value === "personal" ? <Lock className="w-4 h-4 text-zinc-500" /> : <Users className="w-4 h-4 text-zinc-500" />}
                       <span className="text-zinc-800">{a.label}</span>
                     </label>
@@ -451,7 +451,7 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
                   value={desc}
                   onChange={(e) => setDesc(e.target.value)}
                   rows={2}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900 resize-none"
+                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500 resize-none"
                 />
               </label>
 
@@ -460,7 +460,7 @@ export default function CalendarView({ courseId }: { courseId?: string }) {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full py-3 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 disabled:opacity-60"
+                className="w-full py-3 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60"
               >
                 {saving ? "Saving..." : audience === "personal" ? "Add reminder" : "Post to class"}
               </button>

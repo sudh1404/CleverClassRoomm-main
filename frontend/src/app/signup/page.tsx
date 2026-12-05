@@ -83,7 +83,7 @@ export default function SignupPage() {
                       aria-checked={active}
                       onClick={() => setRole(value)}
                       className={`text-left rounded-lg border p-3 transition-colors ${
-                        active ? "border-zinc-900 ring-1 ring-zinc-900 bg-zinc-50" : "border-zinc-200 hover:border-zinc-300"
+                        active ? "border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50" : "border-zinc-200 hover:border-zinc-300"
                       }`}
                     >
                       <Icon className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />

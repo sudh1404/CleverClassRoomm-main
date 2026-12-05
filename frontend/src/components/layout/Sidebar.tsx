@@ -115,7 +115,7 @@ export default function Sidebar({
 
   const linkClass = (active: boolean) =>
     `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${
-      active ? "bg-zinc-100 text-zinc-900 font-medium" : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
+      active ? "bg-indigo-50 text-indigo-700 font-medium" : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50"
     }`;
 
   return (
@@ -129,7 +129,7 @@ export default function Sidebar({
         />
       )}
     <aside
-      className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-64 md:w-60 h-screen px-3 py-5 overflow-y-auto bg-white border-r border-zinc-200 shrink-0 transition-transform duration-200 md:translate-x-0 ${
+      className={`fixed md:static inset-y-0 left-0 z-50 flex flex-col w-[78vw] max-w-72 md:w-60 h-[100dvh] px-3 py-5 overflow-y-auto bg-white border-r border-zinc-200 shrink-0 transition-transform duration-200 md:translate-x-0 ${
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       }`}
     >

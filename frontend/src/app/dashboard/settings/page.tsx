@@ -17,7 +17,7 @@ interface ClassItem {
 }
 
 const card = "rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6";
-const input = "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900";
+const input = "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -140,7 +140,7 @@ export default function SettingsPage() {
         {/* Profile */}
         <section className={card}>
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-zinc-900 text-white flex items-center justify-center text-lg font-medium shrink-0">
+            <div className="w-14 h-14 rounded-full bg-indigo-600 text-white flex items-center justify-center text-lg font-medium shrink-0">
               {initials}
             </div>
             <div className="min-w-0">
@@ -171,7 +171,7 @@ export default function SettingsPage() {
               <button
                 type="submit"
                 disabled={savingName || !name.trim() || name.trim() === (user?.name || "")}
-                className="px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-sm hover:bg-zinc-800 disabled:opacity-40"
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm hover:bg-indigo-700 disabled:opacity-40"
               >
                 {savingName ? "Saving..." : "Save name"}
               </button>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => copy(c.join_code!)}
-                      className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 font-mono text-xs text-zinc-700 hover:border-zinc-900"
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1 font-mono text-xs text-zinc-700 hover:border-indigo-400"
                       title="Copy class code"
                     >
                       {c.join_code} {copied === c.join_code ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -227,7 +227,7 @@ export default function SettingsPage() {
               <input type="password" autoComplete="new-password" placeholder="Repeat new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} required />
             </div>
             <div className="flex items-center gap-3">
-              <button type="submit" disabled={savingPw} className="px-4 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-800 hover:border-zinc-900 disabled:opacity-40">
+              <button type="submit" disabled={savingPw} className="px-4 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-800 hover:border-indigo-400 disabled:opacity-40">
                 {savingPw ? "Changing..." : "Change password"}
               </button>
               {pwMsg && <p className={`text-sm ${pwMsg.ok ? "text-emerald-600" : "text-red-600"}`}>{pwMsg.text}</p>}
@@ -249,7 +249,7 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => chooseTheme(v)}
                 className={`flex flex-col items-center gap-1.5 rounded-xl border py-3 text-sm ${
-                  theme === v ? "border-zinc-900 bg-zinc-50 text-zinc-900" : "border-zinc-200 text-zinc-600 hover:border-zinc-400"
+                  theme === v ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-zinc-200 text-zinc-600 hover:border-zinc-400"
                 }`}
               >
                 <Icon className="w-4 h-4" /> {label}

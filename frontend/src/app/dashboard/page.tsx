@@ -144,13 +144,12 @@ export default function UnifiedDashboard() {
     setTimeout(() => setCopiedCode(""), 2000);
   };
 
+  // Soft tinted headers: calm, readable in light and dark mode.
   const colorClasses = [
-    "from-blue-600 to-blue-400",
-    "from-indigo-600 to-indigo-400",
-    "from-emerald-600 to-emerald-400",
-    "from-amber-600 to-amber-400",
-    "from-rose-600 to-rose-400",
-    "from-purple-600 to-purple-400",
+    "bg-indigo-50 text-indigo-900",
+    "bg-emerald-50 text-emerald-900",
+    "bg-amber-50 text-amber-900",
+    "bg-rose-50 text-rose-900",
   ];
 
   return (
@@ -173,7 +172,7 @@ export default function UnifiedDashboard() {
             <button
               type="button"
               onClick={() => (isTeacher ? setShowCreateModal(true) : setShowJoinModal(true))}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
             >
               {isTeacher ? <Plus className="w-4 h-4" /> : <KeyRound className="w-4 h-4" />}
               {isTeacher ? "Create a class" : "Join a class"}
@@ -193,11 +192,9 @@ export default function UnifiedDashboard() {
         {/* Classes this teacher created */}
         {(isTeacher || createdCourses.length > 0) && (
         <section className="mb-10">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2.5 bg-blue-100 rounded-xl">
-              <BookOpen className="w-5 h-5 text-blue-600" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+          <div className="flex items-center gap-2.5 mb-4">
+            <BookOpen className="w-5 h-5 text-indigo-600" strokeWidth={1.75} />
+            <h2 className="text-lg font-semibold text-zinc-900 tracking-tight">
               Classes you teach
             </h2>
             <span className="text-sm font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
@@ -221,27 +218,26 @@ export default function UnifiedDashboard() {
                   animate={{ opacity: 1, scale: 1 }}
                   whileHover={{ y: -4 }}
                   transition={{ delay: Math.min(idx * 0.05, 0.3) }}
-                  className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl transition-all group flex flex-col h-full"
+                  className="bg-white rounded-2xl border border-zinc-200 overflow-hidden hover:border-indigo-300 hover:shadow-lg transition-all group flex flex-col h-full"
                 >
                   <div
-                    className={`h-28 bg-gradient-to-tr ${colorClasses[idx % colorClasses.length]} p-5 relative`}
+                    className={`h-24 ${colorClasses[idx % colorClasses.length]} p-5 relative`}
                   >
-                    <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity" />
                     <Link
                       href={`/dashboard/courses/${course._id}`}
-                      className="text-xl font-bold text-white hover:underline drop-shadow-md z-10 relative line-clamp-2"
+                      className="text-lg font-semibold hover:underline relative line-clamp-2"
                     >
                       {course.title}
                     </Link>
                   </div>
-                    <div className="p-6 flex-1 flex flex-col">
+                    <div className="p-5 flex-1 flex flex-col">
                     <p className="text-sm text-gray-500 line-clamp-3 mb-4 flex-1 font-medium leading-relaxed">
                       {course.description}
                     </p>
 
                     <Link
                       href={`/dashboard/courses/${course._id}`}
-                      className="mb-4 block w-full text-center py-2.5 bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-sm font-bold rounded-xl transition-colors"
+                      className="mb-4 block w-full text-center py-2.5 bg-zinc-50 hover:bg-indigo-50 text-zinc-700 hover:text-indigo-700 text-sm font-medium rounded-xl transition-colors"
                     >
                       Open Classroom
                     </Link>
@@ -280,11 +276,9 @@ export default function UnifiedDashboard() {
         {/* Classes this student joined */}
         {(!isTeacher || joinedCourses.length > 0) && (
         <section className="mb-10">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2.5 bg-emerald-100 rounded-xl">
-              <Users className="w-5 h-5 text-emerald-600" />
-            </div>
-            <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+          <div className="flex items-center gap-2.5 mb-4">
+            <Users className="w-5 h-5 text-indigo-600" strokeWidth={1.75} />
+            <h2 className="text-lg font-semibold text-zinc-900 tracking-tight">
               {isTeacher ? "Classes you joined" : "Classes you're in"}
             </h2>
             <span className="text-sm font-bold text-gray-500 bg-gray-100 px-3 py-1 rounded-full">
@@ -310,26 +304,25 @@ export default function UnifiedDashboard() {
                   animate={{ opacity: 1, scale: 1 }}
                   whileHover={{ y: -4 }}
                   transition={{ delay: Math.min(idx * 0.05, 0.3) }}
-                  className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl transition-all group flex flex-col h-full"
+                  className="bg-white rounded-2xl border border-zinc-200 overflow-hidden hover:border-indigo-300 hover:shadow-lg transition-all group flex flex-col h-full"
                 >
                   <div
-                    className={`h-28 bg-gradient-to-tr ${colorClasses[(idx + 3) % colorClasses.length]} p-5 relative`}
+                    className={`h-24 ${colorClasses[idx % colorClasses.length]} p-5 relative`}
                   >
-                    <div className="absolute inset-0 bg-black/10 opacity-0 group-hover:opacity-100 transition-opacity" />
                     <Link
                       href={`/dashboard/courses/${course._id}`}
-                      className="text-xl font-bold text-white hover:underline drop-shadow-md z-10 relative line-clamp-2"
+                      className="text-lg font-semibold hover:underline relative line-clamp-2"
                     >
                       {course.title}
                     </Link>
                   </div>
-                  <div className="p-6 flex-1 flex flex-col">
+                  <div className="p-5 flex-1 flex flex-col">
                     <p className="text-sm text-gray-500 line-clamp-3 mb-4 flex-1 font-medium leading-relaxed">
                       {course.description}
                     </p>
                     <Link
                       href={`/dashboard/courses/${course._id}`}
-                      className="mt-auto block w-full text-center py-2.5 bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-sm font-bold rounded-xl transition-colors"
+                      className="mt-auto block w-full text-center py-2.5 bg-zinc-50 hover:bg-indigo-50 text-zinc-700 hover:text-indigo-700 text-sm font-medium rounded-xl transition-colors"
                     >
                       Open Classroom
                     </Link>
@@ -500,7 +493,7 @@ export default function UnifiedDashboard() {
                   <button
                     type="submit"
                     disabled={creating || !newTitle.trim()}
-                    className="px-6 py-2.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 disabled:bg-slate-300 transition-colors shadow-md"
+                    className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 disabled:bg-indigo-300 transition-colors shadow-md"
                   >
                     {creating ? "Creating..." : "Create"}
                   </button>

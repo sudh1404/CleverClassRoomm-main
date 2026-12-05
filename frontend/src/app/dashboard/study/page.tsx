@@ -128,7 +128,7 @@ export default function StudyHome() {
             upload(e.dataTransfer.files);
           }}
           className={`mt-10 flex flex-col items-center justify-center gap-2 h-44 rounded-2xl border border-dashed cursor-pointer transition-colors ${
-            dragging ? "border-zinc-900 bg-zinc-50" : "border-zinc-300 hover:border-zinc-400 hover:bg-zinc-50/60"
+            dragging ? "border-indigo-500 bg-indigo-50" : "border-zinc-300 hover:border-zinc-400 hover:bg-zinc-50/60"
           }`}
         >
           {uploading ? (
@@ -161,7 +161,7 @@ export default function StudyHome() {
           <button
             type="submit"
             disabled={!link.trim() || importing}
-            className="px-4 py-2.5 text-sm rounded-xl bg-zinc-900 text-white disabled:bg-zinc-200 disabled:text-zinc-400"
+            className="px-4 py-2.5 text-sm rounded-xl bg-indigo-600 text-white disabled:bg-zinc-200 disabled:text-zinc-400"
           >
             {importing ? "Adding…" : "Add"}
           </button>

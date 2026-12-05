@@ -87,7 +87,7 @@ export default function QuizBuilder({
     }
   };
 
-  const input = "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900";
+  const input = "w-full rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500";
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4">
@@ -176,7 +176,7 @@ export default function QuizBuilder({
           <button
             type="button"
             onClick={() => setQuestions((qs) => [...qs, blank()])}
-            className="w-full py-3 rounded-xl border border-dashed border-zinc-300 text-sm text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 inline-flex items-center justify-center gap-2"
+            className="w-full py-3 rounded-xl border border-dashed border-zinc-300 text-sm text-zinc-600 hover:border-indigo-400 hover:text-zinc-900 inline-flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" /> Add question
           </button>
@@ -192,7 +192,7 @@ export default function QuizBuilder({
               type="button"
               onClick={save}
               disabled={saving}
-              className="px-5 py-2.5 text-sm rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-60"
+              className="px-5 py-2.5 text-sm rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               {saving ? "Saving..." : `Publish quiz (${questions.length} question${questions.length === 1 ? "" : "s"})`}
             </button>

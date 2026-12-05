@@ -96,7 +96,7 @@ export default function CourseStream() {
   const displayFeatures = isTeacher ? [...features, ...teacherFeatures] : features;
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-gray-50 border-t border-gray-100">
+    <div className="flex flex-col min-h-full bg-gray-50">
       <TopNav title="" />
       <main className="flex-1 p-4 sm:p-8 max-w-6xl mx-auto w-full">
         {!loading && role === "none" ? (
@@ -115,32 +115,30 @@ export default function CourseStream() {
            </div>
         ) : (
             <>
-                <motion.div 
-                   initial={{ opacity: 0, y: 20 }}
+                {/* Class header: fixed colours so it reads the same in light and dark mode */}
+                <motion.div
+                   initial={{ opacity: 0, y: 12 }}
                    animate={{ opacity: 1, y: 0 }}
-                   className="w-full bg-gradient-to-tr from-slate-900 to-indigo-950 rounded-3xl p-6 sm:p-8 mb-10 shadow-xl relative overflow-hidden"
+                   className="w-full rounded-2xl p-5 sm:p-8 mb-6 relative overflow-hidden"
+                   style={{ background: "linear-gradient(135deg, #4338c4 0%, #2f2c7c 100%)", color: "#ffffff" }}
                 >
-                    <div className="absolute top-0 right-0 p-12 opacity-10 pointer-events-none">
-                       <School className="w-64 h-64 text-white -mt-10 -mr-10 rotate-12" />
-                    </div>
-
-                    <div className="relative z-10">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 text-white/90 text-sm font-bold rounded-lg mb-4 backdrop-blur-sm">
-                            <School className="w-4 h-4"/> {isTeacher ? "You teach this class" : "Classroom"}
-                        </div>
-                        <h1 className="text-3xl md:text-5xl font-black text-white mb-4 tracking-tight">
-                            {course?.title || "Classroom Dashboard"}
+                    <School className="absolute -right-6 -bottom-8 w-40 h-40 sm:w-56 sm:h-56 rotate-12 pointer-events-none" style={{ opacity: 0.08 }} />
+                    <div className="relative">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium" style={{ background: "rgba(255,255,255,0.14)" }}>
+                            <School className="w-3.5 h-3.5"/> {isTeacher ? "You teach this class" : "Classroom"}
+                        </span>
+                        <h1 className="mt-3 text-2xl sm:text-4xl font-semibold tracking-tight break-words">
+                            {course?.title || "Classroom"}
                         </h1>
-                        <p className="text-lg text-indigo-100 font-medium max-w-2xl leading-relaxed">
-                            {course?.description || "Access quizzes, submit assignments, and use AI features like the personalized semantic tutor and progress tracker directly from this central hub."}
-                        </p>
-                        
+                        {course?.description && course.description !== "No description" && (
+                            <p className="mt-2 text-sm sm:text-base max-w-2xl leading-relaxed" style={{ opacity: 0.85 }}>
+                                {course.description}
+                            </p>
+                        )}
                         {course?.join_code && (
-                             <div className="mt-8 flex items-center gap-4 bg-black/20 w-fit px-5 py-3 rounded-2xl backdrop-blur-md border border-white/10">
-                                 <div>
-                                    <p className="text-[10px] text-indigo-300 font-black tracking-widest uppercase mb-1">Class code · share with students</p>
-                                    <p className="text-2xl font-mono font-bold text-white tracking-widest">{course.join_code}</p>
-                                 </div>
+                             <div className="mt-5 inline-flex flex-col rounded-xl px-4 py-2.5" style={{ background: "rgba(0,0,0,0.2)" }}>
+                                <span className="text-[10px] uppercase tracking-widest" style={{ opacity: 0.75 }}>Class code · share with students</span>
+                                <span className="text-xl sm:text-2xl font-mono font-semibold tracking-widest">{course.join_code}</span>
                              </div>
                         )}
                     </div>
@@ -148,34 +146,31 @@ export default function CourseStream() {
 
                 <RemindersPanel courseId={courseId} />
 
-                <div className="mb-8">
-                     <h2 className="text-2xl font-black text-slate-800 tracking-tight">Course Features</h2>
-                     <p className="text-slate-500 font-medium">Select a tool to interact with class material.</p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <h2 className="mb-3 text-sm font-medium text-zinc-500">Class tools</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {displayFeatures.map((feature, idx) => {
                          const Icon = feature.icon;
                          return (
-                            <motion.div
+                            <motion.button
+                               type="button"
                                key={feature.title}
-                               initial={{ opacity: 0, y: 20 }}
+                               initial={{ opacity: 0, y: 12 }}
                                animate={{ opacity: 1, y: 0 }}
-                               transition={{ delay: idx * 0.05 }}
+                               transition={{ delay: idx * 0.04 }}
                                onClick={() => router.push(feature.path)}
-                               className={`bg-white rounded-3xl border-2 hover:shadow-xl transition-all cursor-pointer group flex flex-col p-6 ${feature.hover}`}
+                               className="text-left bg-white rounded-2xl border border-zinc-200 hover:border-indigo-300 hover:shadow-md transition-all group flex items-start gap-4 p-4 sm:p-5"
                             >
-                                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-6 shadow-inner ${feature.color}`}>
-                                    <Icon className="w-7 h-7" />
-                                </div>
-                                <h3 className="text-xl font-bold text-slate-800 mb-2 group-hover:text-blue-600 transition-colors">{feature.title}</h3>
-                                <p className="text-sm font-medium text-slate-500 mb-6 leading-relaxed flex-1">
-                                    {feature.desc}
-                                </p>
-                                <button className={`w-full py-3 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 transition-transform active:scale-95 ${feature.btn}`}>
-                                    Open {feature.title}
-                                </button>
-                            </motion.div>
+                                <span className="w-10 h-10 shrink-0 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                    <Icon className="w-5 h-5" strokeWidth={1.75} />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="flex items-center justify-between gap-2">
+                                        <span className="text-[15px] font-semibold text-zinc-900">{feature.title}</span>
+                                        <ArrowRight className="w-4 h-4 text-zinc-300 group-hover:text-indigo-600 transition-colors" />
+                                    </span>
+                                    <span className="mt-1 block text-sm text-zinc-500 leading-relaxed">{feature.desc}</span>
+                                </span>
+                            </motion.button>
                          );
                     })}
                 </div>

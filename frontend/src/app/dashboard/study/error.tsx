@@ -9,7 +9,7 @@ export default function StudyError({ error, reset }: { error: Error & { digest?:
       <p className="text-[15px] text-zinc-900">Something went wrong on this page.</p>
       <p className="mt-2 max-w-md text-sm text-zinc-500">{error.message}</p>
       <div className="mt-6 flex gap-4">
-        <button onClick={reset} className="px-4 py-2 text-sm rounded-lg bg-zinc-900 text-white">
+        <button onClick={reset} className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white">
           Try again
         </button>
         <Link href="/dashboard/study" className="px-4 py-2 text-sm rounded-lg border border-zinc-200 text-zinc-700">

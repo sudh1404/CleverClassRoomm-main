@@ -945,7 +945,7 @@ export default function StudentAssignments() {
               </div>
 
               <div className="px-8 py-6 border-t border-gray-100 flex justify-end">
-                <button onClick={() => setShowSubModal(false)} className="px-8 py-3 bg-slate-900 text-white font-black rounded-xl hover:bg-slate-800 transition-colors">
+                <button onClick={() => setShowSubModal(false)} className="px-8 py-3 bg-indigo-600 text-white font-black rounded-xl hover:bg-indigo-700 transition-colors">
                   Close Review
                 </button>
               </div>

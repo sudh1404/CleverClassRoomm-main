@@ -43,7 +43,7 @@ export default function RoleChoice({ onDone }: { onDone: (role: "teacher" | "stu
               type="button"
               disabled={!!saving}
               onClick={() => choose(value)}
-              className="w-full flex items-start gap-3 text-left rounded-xl border border-zinc-200 p-4 hover:border-zinc-900 transition-colors disabled:opacity-60"
+              className="w-full flex items-start gap-3 text-left rounded-xl border border-zinc-200 p-4 hover:border-indigo-400 transition-colors disabled:opacity-60"
             >
               <Icon className="w-5 h-5 mt-0.5 text-zinc-700 shrink-0" strokeWidth={1.75} />
               <span>
