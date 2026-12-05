@@ -8,6 +8,9 @@ export interface AuthUser {
   email: string;
   role: AuthRole;
   name?: string;
+  picture?: string | null;
+  /** Signed session token from the backend, sent with every request. */
+  token: string;
 }
 
 export function saveAuthUser(user: AuthUser): void {
@@ -25,10 +28,37 @@ export function getAuthUser(): AuthUser | null {
   if (!raw) return null;
 
   try {
-    return JSON.parse(raw) as AuthUser;
+    const user = JSON.parse(raw) as AuthUser;
+    // Sessions saved before sign-in tokens existed can't be used any more: sign in again once.
+    if (!user?.token) {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+      return null;
+    }
+    return user;
   } catch {
     return null;
   }
+}
+
+/** Save the user from a sign-in reply (email, Google or sign-up). */
+export function saveSession(data: {
+  token: string;
+  id: string;
+  email: string;
+  role: string;
+  name?: string;
+  picture?: string | null;
+}): AuthUser {
+  const user: AuthUser = {
+    id: String(data.id),
+    email: String(data.email),
+    role: (data.role || "user") as AuthRole,
+    name: data.name || "",
+    picture: data.picture || null,
+    token: data.token,
+  };
+  saveAuthUser(user);
+  return user;
 }
 
 export function clearAuthUser(): void {

@@ -18,6 +18,7 @@ function initialsOf(name?: string, email?: string): string {
 export default function HeaderActions() {
   const pathname = usePathname();
   const [initials, setInitials] = useState("U");
+  const [picture, setPicture] = useState<string | null>(null);
   const [items, setItems] = useState<Reminder[]>([]);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -25,6 +26,7 @@ export default function HeaderActions() {
   useEffect(() => {
     const user = getAuthUser();
     setInitials(initialsOf(user?.name, user?.email));
+    setPicture(user?.picture || null);
     if (user) loadReminders().then(setItems);
   }, [pathname]);
 
@@ -91,10 +93,15 @@ export default function HeaderActions() {
       </div>
       <Link
         href="/dashboard/settings"
-        className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-semibold hover:bg-indigo-200"
+        className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-semibold hover:bg-indigo-200 overflow-hidden"
         aria-label="Profile settings"
       >
-        {initials}
+        {picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={picture} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+        ) : (
+          initials
+        )}
       </Link>
     </div>
   );

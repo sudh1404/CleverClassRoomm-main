@@ -1,13 +1,19 @@
-"""Who may do what.
+"""Who is signed in, and who may do what.
 
-Every request from the web app carries the signed-in user's id in the X-User-Id header.
+Signing in (email and password, or Google) returns a signed session token. The web app sends it
+as "Authorization: Bearer <token>" and the backend reads the user from it, so nobody can act as
+another account by changing an id in their browser.
 Accounts are either teachers (create classes, post material, set quizzes and assignments,
 grade) or students (join classes with a code, take quizzes, submit work). Inside a class,
 only the teacher who created it can change it.
 """
+import hashlib
+import os
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from beanie import PydanticObjectId
+from jose import JWTError, jwt
 from fastapi import Header, HTTPException, Request
 
 from app.models.course import Course
@@ -44,19 +50,53 @@ def is_teacher_account(user: User) -> bool:
     return user.role in TEACHER_ROLES
 
 
-async def optional_user(x_user_id: Optional[str] = Header(None)) -> Optional[User]:
-    if not x_user_id:
+TOKEN_DAYS = 30
+_ALGORITHM = "HS256"
+
+
+def _secret() -> str:
+    """JWT_SECRET if set. Otherwise a key derived from the database URL, which is already secret
+    and stays the same across restarts, so sessions survive redeploys without extra setup."""
+    explicit = os.getenv("JWT_SECRET", "").strip()
+    if explicit:
+        return explicit
+    base = os.getenv("MONGO_URL", "") + "|" + os.getenv("GOOGLE_API_KEY", "")
+    return hashlib.sha256(f"cleverclassroom-session|{base}".encode()).hexdigest()
+
+
+def make_token(user: User) -> str:
+    now = datetime.now(timezone.utc)
+    claims = {"sub": str(user.id), "iat": int(now.timestamp()), "exp": int((now + timedelta(days=TOKEN_DAYS)).timestamp())}
+    return jwt.encode(claims, _secret(), algorithm=_ALGORITHM)
+
+
+def user_id_from_token(token: str) -> Optional[str]:
+    try:
+        return str(jwt.decode(token, _secret(), algorithms=[_ALGORITHM])["sub"])
+    except (JWTError, KeyError):
+        return None
+
+
+def _bearer(authorization: Optional[str]) -> str:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip()
+    return ""
+
+
+async def optional_user(authorization: Optional[str] = Header(None)) -> Optional[User]:
+    uid = user_id_from_token(_bearer(authorization)) if authorization else None
+    if not uid:
         return None
     try:
-        return await User.get(PydanticObjectId(x_user_id))
+        return await User.get(PydanticObjectId(uid))
     except Exception:
         return None
 
 
-async def current_user(x_user_id: Optional[str] = Header(None)) -> User:
-    user = await optional_user(x_user_id)
+async def current_user(authorization: Optional[str] = Header(None)) -> User:
+    user = await optional_user(authorization)
     if user is None:
-        raise HTTPException(status_code=401, detail="Please sign in again.")
+        raise HTTPException(status_code=401, detail="Your session has expired. Please sign in again.")
     return user
 
 

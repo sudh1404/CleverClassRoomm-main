@@ -3,182 +3,104 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
-import ThemeToggle from "@/components/ui/ThemeToggle";
-import { api } from "@/lib/api";
 import { GraduationCap, School } from "lucide-react";
+import { useRedirectIfSignedIn } from "@/lib/useRedirectIfSignedIn";
+import { api, apiError } from "@/lib/api";
+import { saveSession } from "@/lib/auth";
+import AuthShell, { authButton, authInput, authLabel } from "@/components/auth/AuthShell";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
+
+const ROLES = [
+  { value: "student", label: "Student", hint: "Join classes with a code, take quizzes, submit work", Icon: GraduationCap },
+  { value: "teacher", label: "Teacher", hint: "Create classes, post notes, set quizzes and grade", Icon: School },
+] as const;
 
 export default function SignupPage() {
   const router = useRouter();
   useRedirectIfSignedIn();
+  const [role, setRole] = useState<"student" | "teacher">("student");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"student" | "teacher">("student");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    setSuccess("");
     setLoading(true);
-
     try {
-      await api.post("/auth/register", {
-        name,
-        email,
-        password,
-        role,
-      });
-
-      setSuccess("Account created successfully. Redirecting to login...");
-      setTimeout(() => {
-        router.replace("/login");
-      }, 800);
-    } catch (err: any) {
-      const detail =
-        err?.response?.data?.detail || "Signup failed. Please try again.";
-      setError(detail);
+      const res = await api.post("/auth/register", { name, email, password, role });
+      saveSession(res.data);
+      router.replace("/dashboard");
+    } catch (err) {
+      setError(apiError(err, "Sign-up failed. Please try again."));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
-      <ThemeToggle className="absolute top-4 right-4" />
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-black">
-          Create your account
-        </h2>
-        <p className="mt-2 text-center text-sm text-black">
-          Already have an account?{" "}
-          <Link
-            href="/login"
-            className="font-semibold text-blue-600 hover:text-blue-500"
-          >
+    <AuthShell
+      title="Create your account"
+      subtitle={
+        <>
+          Already have one?{" "}
+          <Link href="/login" className="font-medium text-indigo-600 hover:text-indigo-700">
             Sign in
           </Link>
-        </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <form className="space-y-6" onSubmit={onSubmit}>
-            <fieldset>
-              <legend className="block text-sm font-medium text-black mb-2">I am joining as</legend>
-              <div className="grid grid-cols-2 gap-3" role="radiogroup">
-                {([
-                  { value: "student", label: "Student", hint: "Join classes with a code, take quizzes, submit work", Icon: GraduationCap },
-                  { value: "teacher", label: "Teacher", hint: "Create classes, post notes, set quizzes and grade", Icon: School },
-                ] as const).map(({ value, label, hint, Icon }) => {
-                  const active = role === value;
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setRole(value)}
-                      className={`text-left rounded-lg border p-3 transition-colors ${
-                        active ? "border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50" : "border-zinc-200 hover:border-zinc-300"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 text-zinc-700" strokeWidth={1.75} />
-                      <span className="mt-2 block text-sm font-medium text-zinc-900">{label}</span>
-                      <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{hint}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <div>
-              <label
-                htmlFor="name"
-                className="block text-sm font-medium text-black"
-              >
-                Full name
-              </label>
-              <div className="mt-1">
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  className="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-sm font-medium text-black"
-              >
-                Email address
-              </label>
-              <div className="mt-1">
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="password"
-                className="block text-sm font-medium text-black"
-              >
-                Password
-              </label>
-              <div className="mt-1">
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={6}
-                  required
-                  className="block w-full appearance-none rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-                />
-              </div>
-            </div>
-
-            {error ? (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
-                {error}
-              </p>
-            ) : null}
-            {success ? (
-              <p className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
-                {success}
-              </p>
-            ) : null}
-
-            <div>
+        </>
+      }
+    >
+      <fieldset>
+        <legend className={authLabel}>I am joining as</legend>
+        <div className="grid grid-cols-2 gap-3" role="radiogroup">
+          {ROLES.map(({ value, label, hint, Icon }) => {
+            const active = role === value;
+            return (
               <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full justify-center rounded-md border border-transparent bg-blue-600 py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:bg-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setRole(value)}
+                className={`text-left rounded-xl border p-3 transition-colors ${
+                  active ? "border-indigo-500 ring-1 ring-indigo-500 bg-indigo-50" : "border-zinc-200 hover:border-zinc-300"
+                }`}
               >
-                {loading ? "Creating account..." : `Create ${role} account`}
+                <Icon className={`w-4 h-4 ${active ? "text-indigo-600" : "text-zinc-500"}`} strokeWidth={1.75} />
+                <span className="mt-2 block text-sm font-medium text-zinc-900">{label}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-zinc-500">{hint}</span>
               </button>
-            </div>
-          </form>
+            );
+          })}
         </div>
+      </fieldset>
+
+      <div className="mt-5 mb-5">
+        {/* key: re-render Google's button when the role changes so it signs up with the new choice */}
+        <GoogleSignIn key={role} role={role} label="signup_with" />
       </div>
-    </div>
+
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div>
+          <label htmlFor="name" className={authLabel}>Full name</label>
+          <input id="name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required className={authInput} />
+        </div>
+        <div>
+          <label htmlFor="email" className={authLabel}>Email</label>
+          <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className={authInput} placeholder="you@example.com" />
+        </div>
+        <div>
+          <label htmlFor="password" className={authLabel}>Password</label>
+          <input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required className={authInput} />
+          <p className="mt-1 text-xs text-zinc-400">At least 6 characters.</p>
+        </div>
+        {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
+        <button type="submit" disabled={loading} className={authButton}>
+          {loading ? "Creating account..." : `Create ${role} account`}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

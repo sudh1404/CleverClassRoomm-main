@@ -14,6 +14,8 @@ class User(Document):
     hashed_password: str
     name: str
     role: UserRole = UserRole.STUDENT
+    google_sub: Optional[str] = None  # set when the account signs in with Google
+    picture: Optional[str] = None  # Google profile photo
     
     # knowledge_profile maps string topic tags to float scores (0-100)
     knowledge_profile: dict[str, float] = Field(default_factory=dict)

@@ -8,7 +8,9 @@ from typing import Optional
 
 from beanie import PydanticObjectId
 import fitz  # PyMuPDF
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response, UploadFile
+from app.api.access import optional_user
+from app.models.user import User
 from pydantic import BaseModel
 
 from app.agents.quiz_agent import generate_quiz_with_meta
@@ -42,17 +44,17 @@ _processing_lock = asyncio.Semaphore(1)
 
 
 class ChatRequest(BaseModel):
-    user_id: str
+    user_id: str = ""
     question: str
 
 
 class LinkRequest(BaseModel):
-    user_id: str
+    user_id: str = ""
     url: str
 
 
 class QuizRequest(BaseModel):
-    user_id: str
+    user_id: str = ""
     num_questions: int = 5
     difficulty: str = "medium"
 
@@ -72,6 +74,12 @@ def _doc_summary(doc: StudyDoc) -> dict:
         "flashcard_count": len(doc.flashcards or []),
         "created_at": doc.created_at,
     }
+
+
+def _who(me, user_id: str) -> str:
+    """The signed-in user when a session token was sent; otherwise the user_id in the request
+    (page images are loaded by <img> tags, which can't send the token)."""
+    return str(me.id) if isinstance(me, User) else (user_id or "")
 
 
 async def _get_owned(doc_id: str, user_id: str, require_ready: bool = False) -> StudyDoc:
@@ -96,7 +104,8 @@ async def _local_file(doc: StudyDoc) -> str:
 
 
 @router.post("/upload")
-async def upload_document(background_tasks: BackgroundTasks, user_id: str = Form(...), file: UploadFile = File(...)):
+async def upload_document(background_tasks: BackgroundTasks, user_id: str = Form(""), file: UploadFile = File(...), me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     """Save the file and return immediately; reading, OCR and indexing run in the background.
     The client polls GET /docs/{id} until status is "ready" (or "failed")."""
     # Any file is accepted: its real type is detected from the contents while it is processed.
@@ -127,7 +136,8 @@ async def process_document(doc_id: str) -> None:
 
 
 @router.post("/import-url")
-async def import_link(payload: LinkRequest, background_tasks: BackgroundTasks):
+async def import_link(payload: LinkRequest, background_tasks: BackgroundTasks, me=Depends(optional_user)):
+    payload.user_id = _who(me, payload.user_id)
     """Study a Google Doc/Slides/Sheet, a Drive file, a web page or any direct file link."""
     url = payload.url.strip()
     if not url.lower().startswith(("http://", "https://")):
@@ -179,19 +189,22 @@ async def _process(doc_id: str) -> None:
 
 
 @router.get("/docs")
-async def list_documents(user_id: str):
+async def list_documents(user_id: str = "", me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     docs = await StudyDoc.find(StudyDoc.user_id == user_id).sort("-created_at").to_list()
     return [_doc_summary(d) for d in docs]
 
 
 @router.get("/docs/{doc_id}")
-async def get_document(doc_id: str, user_id: str):
+async def get_document(doc_id: str, user_id: str = "", me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     doc = await _get_owned(doc_id, user_id)
     return {**_doc_summary(doc), "summary": doc.summary, "flashcards": doc.flashcards, "messages": doc.messages}
 
 
 @router.get("/docs/{doc_id}/pages/{page}")
-async def render_page(doc_id: str, page: int, user_id: str, zoom: float = 1.6):
+async def render_page(doc_id: str, page: int, user_id: str = "", zoom: float = 1.6, me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     """Render one PDF page as a PNG, so the viewer looks the same in every browser."""
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     if not doc.file_path.lower().endswith(".pdf") or not 1 <= page <= doc.page_count:
@@ -207,7 +220,8 @@ async def render_page(doc_id: str, page: int, user_id: str, zoom: float = 1.6):
 
 
 @router.get("/docs/{doc_id}/text")
-async def document_pages(doc_id: str, user_id: str):
+async def document_pages(doc_id: str, user_id: str = "", me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     """The document's text page by page, for previewing formats that aren't PDFs (Word, web pages, ...)."""
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     pages = await asyncio.to_thread(extract_pages, await _local_file(doc))
@@ -215,7 +229,8 @@ async def document_pages(doc_id: str, user_id: str):
 
 
 @router.delete("/docs/{doc_id}")
-async def delete_document(doc_id: str, user_id: str):
+async def delete_document(doc_id: str, user_id: str = "", me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     doc = await _get_owned(doc_id, user_id)
     await delete_course_chunks(doc.index_key)
     if doc.file_path:
@@ -237,7 +252,8 @@ async def _retrieve_for_doc(doc: StudyDoc, query: str) -> list[Hit]:
 
 
 @router.post("/docs/{doc_id}/chat")
-async def chat_with_document(doc_id: str, payload: ChatRequest):
+async def chat_with_document(doc_id: str, payload: ChatRequest, me=Depends(optional_user)):
+    payload.user_id = _who(me, payload.user_id)
     doc = await _get_owned(doc_id, payload.user_id, require_ready=True)
     question = payload.question.strip()
     if not question:
@@ -268,7 +284,8 @@ async def chat_with_document(doc_id: str, payload: ChatRequest):
 
 
 @router.delete("/docs/{doc_id}/chat")
-async def clear_chat(doc_id: str, user_id: str):
+async def clear_chat(doc_id: str, user_id: str = "", me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     doc = await _get_owned(doc_id, user_id)
     doc.messages = []
     await doc.save()
@@ -276,7 +293,8 @@ async def clear_chat(doc_id: str, user_id: str):
 
 
 @router.post("/docs/{doc_id}/summary")
-async def get_summary(doc_id: str, user_id: str, refresh: bool = False):
+async def get_summary(doc_id: str, user_id: str = "", refresh: bool = False, me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     if doc.summary is None or refresh:
         try:
@@ -289,7 +307,8 @@ async def get_summary(doc_id: str, user_id: str, refresh: bool = False):
 
 
 @router.post("/docs/{doc_id}/flashcards")
-async def get_flashcards(doc_id: str, user_id: str, count: int = 12, refresh: bool = False):
+async def get_flashcards(doc_id: str, user_id: str = "", count: int = 12, refresh: bool = False, me=Depends(optional_user)):
+    user_id = _who(me, user_id)
     doc = await _get_owned(doc_id, user_id, require_ready=True)
     if not doc.flashcards or refresh:
         try:
@@ -302,7 +321,8 @@ async def get_flashcards(doc_id: str, user_id: str, count: int = 12, refresh: bo
 
 
 @router.post("/docs/{doc_id}/quiz")
-async def make_quiz(doc_id: str, payload: QuizRequest):
+async def make_quiz(doc_id: str, payload: QuizRequest, me=Depends(optional_user)):
+    payload.user_id = _who(me, payload.user_id)
     doc = await _get_owned(doc_id, payload.user_id, require_ready=True)
     context = await asyncio.to_thread(document_text, await _local_file(doc), 60_000)
     questions, meta = await generate_quiz_with_meta(

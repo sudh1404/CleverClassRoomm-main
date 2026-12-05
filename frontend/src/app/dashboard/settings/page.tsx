@@ -36,6 +36,9 @@ export default function SettingsPage() {
   const [savingPw, setSavingPw] = useState(false);
 
   const [theme, setTheme] = useState<ThemeChoice>("system");
+  // Google accounts may not have a password yet; they can add one to also sign in with email.
+  const [hasPassword, setHasPassword] = useState(true);
+  const [usesGoogle, setUsesGoogle] = useState(false);
 
   const teacher = isTeacherAccount(user);
 
@@ -49,10 +52,12 @@ export default function SettingsPage() {
     api
       .get("/auth/me")
       .then((r) => {
-        const fresh = { ...u, name: r.data.name, email: r.data.email, role: r.data.role };
+        const fresh = { ...u, name: r.data.name, email: r.data.email, role: r.data.role, picture: r.data.picture || null };
         saveAuthUser(fresh);
         setUser(fresh);
         setName(r.data.name || "");
+        setHasPassword(r.data.has_password !== false);
+        setUsesGoogle(!!r.data.google);
       })
       .catch(() => {});
     const url = isTeacherAccount(u) ? `/courses/created-by/${u.id}` : `/courses/student/${u.id}`;
@@ -87,11 +92,12 @@ export default function SettingsPage() {
     if (next !== confirm) return setPwMsg({ ok: false, text: "The new passwords don't match." });
     setSavingPw(true);
     try {
-      await api.post("/auth/password", { current_password: current, new_password: next });
+      const r = await api.post("/auth/password", { current_password: current, new_password: next });
+      setHasPassword(true);
       setCurrent("");
       setNext("");
       setConfirm("");
-      setPwMsg({ ok: true, text: "Password changed." });
+      setPwMsg({ ok: true, text: r.data?.message || "Password changed." });
     } catch (err) {
       setPwMsg({ ok: false, text: apiError(err, "Couldn't change your password.") });
     } finally {
@@ -140,12 +146,17 @@ export default function SettingsPage() {
         {/* Profile */}
         <section className={card}>
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-indigo-600 text-white flex items-center justify-center text-lg font-medium shrink-0">
-              {initials}
+            <div className="w-14 h-14 rounded-full bg-indigo-600 text-white flex items-center justify-center text-lg font-medium shrink-0 overflow-hidden">
+              {user?.picture ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.picture} alt="" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              ) : (
+                initials
+              )}
             </div>
             <div className="min-w-0">
               <h1 className="text-lg font-semibold text-zinc-900 truncate">{user?.name || "Your profile"}</h1>
-              <p className="text-sm text-zinc-500 truncate">{user?.email}</p>
+              <p className="text-sm text-zinc-500 truncate">{user?.email}{usesGoogle ? " · Google" : ""}</p>
               <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-2.5 py-0.5 text-xs text-zinc-600">
                 {teacher ? <School className="w-3.5 h-3.5" /> : <GraduationCap className="w-3.5 h-3.5" />}
                 {teacher ? "Teacher account" : "Student account"}
@@ -219,16 +230,21 @@ export default function SettingsPage() {
 
         {/* Password */}
         <section className={card}>
-          <h2 className="text-base font-semibold text-zinc-900">Password</h2>
+          <h2 className="text-base font-semibold text-zinc-900">{hasPassword ? "Password" : "Add a password"}</h2>
+          {!hasPassword && (
+            <p className="mt-1 text-sm text-zinc-500">You sign in with Google. Add a password if you also want to sign in with your email.</p>
+          )}
           <form onSubmit={changePassword} className="mt-3 space-y-3">
-            <input type="password" autoComplete="current-password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} required />
+            {hasPassword && (
+              <input type="password" autoComplete="current-password" placeholder="Current password" value={current} onChange={(e) => setCurrent(e.target.value)} className={input} required />
+            )}
             <div className="grid sm:grid-cols-2 gap-3">
               <input type="password" autoComplete="new-password" placeholder="New password" value={next} onChange={(e) => setNext(e.target.value)} className={input} required />
               <input type="password" autoComplete="new-password" placeholder="Repeat new password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} required />
             </div>
             <div className="flex items-center gap-3">
               <button type="submit" disabled={savingPw} className="px-4 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-800 hover:border-indigo-400 disabled:opacity-40">
-                {savingPw ? "Changing..." : "Change password"}
+                {savingPw ? "Saving..." : hasPassword ? "Change password" : "Add password"}
               </button>
               {pwMsg && <p className={`text-sm ${pwMsg.ok ? "text-emerald-600" : "text-red-600"}`}>{pwMsg.text}</p>}
             </div>

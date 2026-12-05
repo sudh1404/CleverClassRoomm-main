@@ -7,6 +7,8 @@ pydantic-settings
 python-dotenv
 python-multipart
 python-jose[cryptography]
+google-auth
+requests
 passlib[bcrypt]
 pymongo<4.12
 langchain

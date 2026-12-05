@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getAuthUser } from "./auth";
+import { clearAuthUser, getAuthUser } from "./auth";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8001";
@@ -8,12 +8,26 @@ export const api = axios.create({
   baseURL: `${API_BASE_URL}/api/v1`,
 });
 
-// Tell the backend who is signed in, so it can check teacher/student permissions.
+// Send the session token, so the backend knows who is signed in and what they may do.
 api.interceptors.request.use((config) => {
   const user = getAuthUser();
-  if (user?.id) config.headers.set("X-User-Id", user.id);
+  if (user?.token) config.headers.set("Authorization", `Bearer ${user.token}`);
   return config;
 });
+
+// An expired or invalid session: sign out and go to the sign-in page.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const status = err?.response?.status;
+    const url: string = err?.config?.url || "";
+    if (status === 401 && !/^\/auth\/(login|register|google|config)/.test(url) && typeof window !== "undefined" && getAuthUser()) {
+      clearAuthUser();
+      window.location.replace("/login?expired=1");
+    }
+    return Promise.reject(err);
+  },
+);
 
 /** The backend's error message, or a fallback. */
 export function apiError(err: unknown, fallback: string): string {
