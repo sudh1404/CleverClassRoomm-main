@@ -307,7 +307,7 @@ function ChatTab({ doc, userId, onJump }: { doc: Doc; userId: string; onJump: (p
                         return (
                           <button
                             onClick={() => src?.page && onJump(src.page)}
-                            className="text-zinc-400 hover:text-zinc-900 text-xs align-super"
+                            className="text-indigo-600 hover:text-indigo-800 text-xs align-super font-medium"
                             title={src?.page ? `Go to page ${src.page}` : undefined}
                           >
                             {children}
@@ -325,7 +325,7 @@ function ChatTab({ doc, userId, onJump }: { doc: Doc; userId: string; onJump: (p
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                   {m.sources.map((s) =>
                     s.page ? (
-                      <button key={s.citation} onClick={() => onJump(s.page as number)} className="text-xs text-zinc-400 hover:text-zinc-900">
+                      <button key={s.citation} onClick={() => onJump(s.page as number)} className="text-xs text-indigo-600 hover:text-indigo-800">
                         [{s.citation}] p. {s.page}
                       </button>
                     ) : null
